@@ -1,0 +1,3 @@
+# ربط مكتبة Visual C++ داخل البرنامج حتى لا يحتاج حزمة مثبّتة على الجهاز
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

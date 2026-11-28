@@ -9,6 +9,10 @@ on:
         description: "انشر هذا البيلد أيضًا في قناة التحديث المستقرة"
         type: boolean
         default: false
+      kit:
+        description: "أنشئ حزمة تجهيز الجهاز الأوفلاين (تتضمن WebView2)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -120,6 +124,32 @@ jobs:
           files: |
             release/pos-system.exe
             release/POS-System_*_x64-setup.exe
+
+      - name: Build offline kit
+        if: inputs.kit == true
+        shell: pwsh
+        run: |
+          $ver = "0.1.${{ github.run_number }}"
+          $kit = "kit/POS-System-Offline-Kit_$ver"
+          New-Item -ItemType Directory -Force -Path $kit | Out-Null
+          $wv = "$kit/MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
+          Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124701" -OutFile $wv
+          $size = (Get-Item $wv).Length
+          if ($size -lt 100MB) { throw "WebView2 installer is too small: $size" }
+          $sig = Get-AuthenticodeSignature $wv
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Microsoft') { throw "WebView2 installer signature is not valid: $($sig.Status)" }
+          Copy-Item installer/Setup.ps1, installer/Setup.bat, installer/README.txt $kit
+          Copy-Item "release/POS-System_${ver}_x64-setup.exe" $kit
+          Compress-Archive -Path "$kit/*" -DestinationPath "release/POS-System-Offline-Kit_$ver.zip"
+          Get-ChildItem release
+
+      - name: Attach offline kit to release
+        if: inputs.kit == true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          prerelease: true
+          files: release/POS-System-Offline-Kit_*.zip
 
       - name: Create update feed (latest.json)
         if: env.TAURI_SIGNING_PRIVATE_KEY != ''
