@@ -324,6 +324,23 @@ pub fn cancel_pending_restore(data_dir: &Path) {
     let _ = std::fs::remove_file(data_dir.join(PENDING_FILE));
 }
 
+/// إعادة تسمية مع إعادة محاولة قصيرة: في ويندوز قد يمسك مضاد الفيروسات أو مؤشر ملف متأخر الملف لحظات.
+fn rename_with_retry(from: &Path, to: &Path) -> std::io::Result<()> {
+    let mut last = None;
+    for attempt in 0..15 {
+        match std::fs::rename(from, to) {
+            Ok(()) => return Ok(()),
+            Err(e) => {
+                last = Some(e);
+                if attempt < 14 {
+                    std::thread::sleep(std::time::Duration::from_millis(200));
+                }
+            }
+        }
+    }
+    Err(last.unwrap())
+}
+
 /// يُستدعى عند بدء التشغيل قبل فتح القاعدة. يعيد true إذا تم الاستبدال.
 /// إن فشل الفحص أو أي خطوة، تبقى القاعدة الحالية كما هي ويُحذف ملف الاستعادة المعلّق.
 pub async fn apply_pending_restore(data_dir: &Path) -> Result<bool, AppError> {
@@ -340,14 +357,14 @@ pub async fn apply_pending_restore(data_dir: &Path) -> Result<bool, AppError> {
     let old = data_dir.join("pos.db.replaced");
     let _ = std::fs::remove_file(&old);
     if db.exists() {
-        if let Err(e) = std::fs::rename(&db, &old) {
+        if let Err(e) = rename_with_retry(&db, &old) {
             let _ = std::fs::remove_file(&pending);
             return Err(AppError::Internal(format!("تم إلغاء الاستعادة، تعذر الوصول للقاعدة الحالية: {e}")));
         }
     }
-    if let Err(e) = std::fs::rename(&pending, &db) {
+    if let Err(e) = rename_with_retry(&pending, &db) {
         if old.exists() {
-            let _ = std::fs::rename(&old, &db);
+            let _ = rename_with_retry(&old, &db);
         }
         let _ = std::fs::remove_file(&pending);
         return Err(AppError::Internal(format!("تم إلغاء الاستعادة وإرجاع القاعدة السابقة: {e}")));
