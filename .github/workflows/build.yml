@@ -140,16 +140,19 @@ jobs:
           if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Microsoft') { throw "WebView2 installer signature is not valid: $($sig.Status)" }
           Copy-Item installer/Setup.ps1, installer/Setup.bat, installer/README.txt $kit
           Copy-Item "release/POS-System_${ver}_x64-setup.exe" $kit
-          Compress-Archive -Path "$kit/*" -DestinationPath "release/POS-System-Offline-Kit_$ver.zip"
+          Compress-Archive -Path "$kit/*" -DestinationPath "release/POS-Kit.zip"
           Get-ChildItem release
 
-      - name: Attach offline kit to release
+      - name: Publish POS Kit (fixed release, replaced only when requested)
         if: inputs.kit == true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
-          prerelease: true
-          files: release/POS-System-Offline-Kit_*.zip
+          tag_name: pos-kit
+          name: POS Kit - حزمة تجهيز الجهاز
+          body: "حزمة التثبيت الأوفلاين لأول مرة على الجهاز (تتضمن مثبّت البرنامج 0.1.${{ github.run_number }}). التحديثات بعد ذلك من داخل البرنامج. الخطوات في docs/INSTALL.md"
+          prerelease: false
+          make_latest: false
+          files: release/POS-Kit.zip
 
       - name: Create update feed (latest.json)
         if: env.TAURI_SIGNING_PRIVATE_KEY != ''
