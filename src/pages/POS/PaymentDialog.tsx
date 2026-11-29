@@ -5,6 +5,7 @@ import { btnGhost, btnPrimary, inputClass } from "../../components/ui";
 import { formatMoney, minorToInput } from "../../lib/format";
 import ApprovalDialog from "../../components/ApprovalDialog";
 import { api, type OverrideInput, type CartInput, type CartQuote, type CheckoutResult, type Customer } from "../../services/api";
+import { useSettingsStore } from "../../store/settingsStore";
 
 /**
  * الدفع: الحقول نصوص فقط. المدفوع والباقي والفكة تُحسب في Rust عبر price_cart،
@@ -21,8 +22,9 @@ export default function PaymentDialog({
   onDone: (r: CheckoutResult) => void;
   onClose: () => void;
 }) {
-  const [cash, setCash] = useState("");
-  const [card, setCard] = useState("");
+  const defaultMethod = useSettingsStore((s) => s.settings.default_payment_method) === "card" ? "card" : "cash";
+  const [cash, setCash] = useState(defaultMethod === "cash" ? minorToInput(total) : "");
+  const [card, setCard] = useState(defaultMethod === "card" ? minorToInput(total) : "");
   const [quote, setQuote] = useState<CartQuote | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

@@ -23,13 +23,15 @@ export default function PosSettings() {
   const [tax, setTax] = useState("0");
   const [footer, setFooter] = useState("");
   const [keys, setKeys] = useState<Record<ShortcutAction, string>>(DEFAULT_SHORTCUTS);
+  const [defaultPayment, setDefaultPayment] = useState<"cash" | "card">("cash");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     setTax(bpToPercent(settings.tax_rate_bp));
     setFooter(settings.receipt_footer ?? "");
     setKeys(parseShortcuts(settings.pos_shortcuts));
-  }, [settings.tax_rate_bp, settings.receipt_footer, settings.pos_shortcuts]);
+    setDefaultPayment(settings.default_payment_method === "card" ? "card" : "cash");
+  }, [settings.tax_rate_bp, settings.receipt_footer, settings.pos_shortcuts, settings.default_payment_method]);
 
   async function save(entries: [string, string][], okText: string) {
     try {
@@ -53,6 +55,13 @@ export default function PosSettings() {
         نص أسفل الإيصال
         <input className={`${inputClass} mt-1`} value={footer} onChange={(e) => setFooter(e.target.value)} />
       </label>
+      <label className="block text-sm">
+        طريقة الدفع الافتراضية في شاشة الدفع
+        <select className={`${inputClass} mt-1`} value={defaultPayment} onChange={(e) => setDefaultPayment(e.target.value as "cash" | "card")}>
+          <option value="cash">نقدًا</option>
+          <option value="card">كارت</option>
+        </select>
+      </label>
       <div>
         <div className="mb-2 text-sm font-medium">اختصارات الكاشير</div>
         <div className="grid gap-3 md:grid-cols-3">
@@ -73,7 +82,12 @@ export default function PosSettings() {
           const bp = percentToBp(tax);
           if (bp === "invalid") return setMsg({ ok: false, text: "نسبة الضريبة غير صالحة" });
           void save(
-            [["tax_rate_bp", bp], ["receipt_footer", footer.trim()], ["pos_shortcuts", JSON.stringify(keys)]],
+            [
+              ["tax_rate_bp", bp],
+              ["receipt_footer", footer.trim()],
+              ["pos_shortcuts", JSON.stringify(keys)],
+              ["default_payment_method", defaultPayment],
+            ],
             "تم حفظ إعدادات الكاشير",
           );
         }}

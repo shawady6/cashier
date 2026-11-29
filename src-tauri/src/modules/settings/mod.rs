@@ -21,6 +21,7 @@ pub const ALLOWED_KEYS: &[&str] = &[
     "receipt_footer",
     "receipt_paper_width",
     "pos_shortcuts",
+    "default_payment_method",
     "require_cash_session",
     "backup_auto_enabled",
     "backup_keep_count",
@@ -145,6 +146,11 @@ async fn validate(pool: &SqlitePool, key: &str, value: &str) -> Result<(), AppEr
             }
         }
         "pos_shortcuts" => validate_shortcuts(value)?,
+        "default_payment_method" => {
+            if !["cash", "card"].contains(&value) {
+                return Err(bad("طريقة الدفع الافتراضية يجب أن تكون نقدًا أو كارت"));
+            }
+        }
         "backup_auto_enabled" => {
             if !["0", "1"].contains(&value) {
                 return Err(bad("القيمة يجب أن تكون 0 أو 1"));
@@ -279,7 +285,13 @@ mod tests {
         assert_eq!(s.get("currency").map(String::as_str), Some("EGP"));
         assert_eq!(s.get("allow_negative_stock").map(String::as_str), Some("0"));
         // مفاتيح النسخ الاحتياطي اختيارية: غيابها يعني القيم الافتراضية في الكود.
-        let seeded = ALLOWED_KEYS.iter().filter(|k| !["backup_", "printer_", "print_", "drawer_", "scanner_", "update_"].iter().any(|p| k.starts_with(p))).count();
+        let seeded = ALLOWED_KEYS
+            .iter()
+            .filter(|k| {
+                !["backup_", "printer_", "print_", "drawer_", "scanner_", "update_"].iter().any(|p| k.starts_with(p))
+                    && **k != "default_payment_method"
+            })
+            .count();
         assert_eq!(s.len(), seeded);
     }
 
