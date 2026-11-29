@@ -1,7 +1,8 @@
-import { Plus } from "lucide-react";
+import { Eye, Pencil, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
+import IconBtn, { IconBtnRow } from "../../components/IconBtn";
 import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
 import { formatQty, milliToInput } from "../../lib/format";
 import { api, type CountDetail, type CountRow, type Warehouse } from "../../services/api";
@@ -77,7 +78,13 @@ export default function CountsTab() {
                 <td className="p-3 text-end" dir="ltr">{c.countNo}</td><td className="p-3">{c.warehouseName}</td>
                 <td className="p-3">{statusLabel[c.status] ?? c.status}</td><td className="p-3">{c.itemCount}</td>
                 <td className="p-3 text-end" dir="ltr">{c.createdAt.slice(0, 16).replace("T", " ")}</td>
-                <td className="p-3 text-end"><button className={btnGhost} onClick={() => openCount(c.id)}>{c.status === "open" ? "متابعة" : "عرض"}</button></td>
+                <td className="p-3 text-end">
+                  <IconBtnRow>
+                    <IconBtn label={c.status === "open" ? "متابعة الجرد" : "عرض"} onClick={() => openCount(c.id)}>
+                      {c.status === "open" ? <Pencil size={16} /> : <Eye size={16} />}
+                    </IconBtn>
+                  </IconBtnRow>
+                </td>
               </tr>
             ))}
           </tbody>

@@ -4,6 +4,7 @@ import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
 import PageHeader from "../../components/PageHeader";
 import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
+import IconBtn, { IconBtnRow } from "../../components/IconBtn";
 import { formatMoney, formatQty } from "../../lib/format";
 import {
   api,
@@ -156,14 +157,14 @@ export default function ProductsPage() {
                     : <span className="text-amber-600">غير نشط</span>}
                   {p.minStockQty > 0 && <div className="text-xs text-slate-500">حد الطلب: {formatQty(p.minStockQty)}</div>}
                 </td>
-                <td className="px-2">
-                  <div className="flex gap-1">
-                    <button className={btnGhost} aria-label="رصيد المخزون" onClick={() => setStockFor(p)}><Boxes size={14} /></button>
-                    <button className={btnGhost} aria-label="تعديل" onClick={() => setEditing({ id: p.id })}><Pencil size={14} /></button>
-                    <button className={btnGhost} aria-label={p.archived ? "استرجاع" : "أرشفة"} onClick={() => toggleArchive(p)}>
-                      {p.archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
-                    </button>
-                  </div>
+                <td className="px-2 text-end">
+                  <IconBtnRow>
+                    <IconBtn label="رصيد المخزون" onClick={() => setStockFor(p)}><Boxes size={16} /></IconBtn>
+                    <IconBtn label="تعديل" onClick={() => setEditing({ id: p.id })}><Pencil size={16} /></IconBtn>
+                    <IconBtn label={p.archived ? "استرجاع" : "أرشفة"} danger={!p.archived} onClick={() => toggleArchive(p)}>
+                      {p.archived ? <ArchiveRestore size={16} /> : <Archive size={16} />}
+                    </IconBtn>
+                  </IconBtnRow>
                 </td>
               </tr>
             ))}

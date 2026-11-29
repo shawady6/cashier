@@ -3,29 +3,12 @@ import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
 import { KeyRound, Pencil, Shield, ShieldOff, Eraser } from "lucide-react";
 import { btnGhost, btnPrimary, inputClass } from "../../components/ui";
+import IconBtn, { IconBtnRow } from "../../components/IconBtn";
 import { api, type PermissionInfo, type RoleRecord, type UserRecord } from "../../services/api";
 import { useSettingsStore } from "../../store/settingsStore";
 import { useAuthStore } from "../../store/authStore";
 
 type Msg = { ok: boolean; text: string } | null;
-
-function IconBtn({ label, danger, onClick, children }: { label: string; danger?: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      title={label}
-      aria-label={label}
-      onClick={onClick}
-      className={`rounded-full p-2 transition-colors ${
-        danger
-          ? "text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/30"
-          : "text-slate-400 hover:bg-teal-50 hover:text-teal-700 dark:hover:bg-teal-900/30 dark:hover:text-teal-300"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
 
 const SEC_SETTINGS: { key: string; label: string; type: "num" | "bool"; min?: number; max?: number; hint?: string }[] = [
   { key: "sec_idle_minutes", label: "القفل التلقائي بعد (دقائق، 0 = إيقاف)", type: "num", min: 0, max: 240 },
@@ -112,7 +95,7 @@ export default function UsersSection() {
                   <td className="text-xs text-slate-500">{u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString("ar-EG") : "—"}</td>
                   <td>{u.isActive ? <span className="text-teal-700">نشط</span> : <span className="text-slate-400">معطّل</span>}{u.hasPin ? " · PIN" : ""}</td>
                   <td className="py-2 text-end">
-                    <div className="inline-flex items-center gap-1">
+                    <IconBtnRow>
                       <IconBtn label="تعديل البيانات" onClick={() => setEditUser({ ...u })}><Pencil size={16} /></IconBtn>
                       <IconBtn label="إعادة تعيين الباسورد" onClick={() => setResetFor(u)}><KeyRound size={16} /></IconBtn>
                       {u.hasPin && (
@@ -127,7 +110,7 @@ export default function UsersSection() {
                           {u.isActive ? <ShieldOff size={16} /> : <Shield size={16} />}
                         </IconBtn>
                       )}
-                    </div>
+                    </IconBtnRow>
                   </td>
                 </tr>
               ))}

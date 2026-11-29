@@ -5,6 +5,7 @@ import Modal from "../../components/Modal";
 import PageHeader from "../../components/PageHeader";
 import ReceiptDialog from "../../components/ReceiptDialog";
 import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
+import IconBtn, { IconBtnRow } from "../../components/IconBtn";
 import { formatMoney, formatQty } from "../../lib/format";
 import { api, type SaleDetail, type SaleListItem } from "../../services/api";
 import ReturnDialog from "./ReturnDialog";
@@ -71,7 +72,7 @@ export default function SalesPage() {
                 <td className="px-4 py-2">{r.customerName ?? "—"}</td>
                 <td className="px-4 py-2">{r.returnedMinor > 0 ? <span className="text-amber-600">{formatMoney(r.returnedMinor)}</span> : "—"}</td>
                 <td className="px-4 py-2">{r.paymentStatus === "paid" ? "مدفوعة" : r.paymentStatus === "partial" ? "جزئي" : "غير مدفوعة"}</td>
-                <td className="px-2"><button className={btnGhost} aria-label="عرض" onClick={() => open(r.id)}><Eye size={14} /></button></td>
+                <td className="px-2 text-end"><IconBtnRow><IconBtn label="عرض" onClick={() => open(r.id)}><Eye size={16} /></IconBtn></IconBtnRow></td>
               </tr>
             ))}
           </tbody>

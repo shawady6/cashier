@@ -1,7 +1,8 @@
-import { Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
+import IconBtn, { IconBtnRow } from "../../components/IconBtn";
 import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
 import { formatMoney } from "../../lib/format";
 import { api, type Warehouse } from "../../services/api";
@@ -46,7 +47,9 @@ export default function WarehousesTab() {
                 <td className="p-3">{formatMoney(w.stockValueMinor)}</td>
                 <td className="p-3">{w.isActive ? "نشط" : "موقوف"}</td>
                 <td className="p-3 text-end">
-                  <button className={btnGhost} onClick={() => { setError(null); setEdit({ id: w.id, nameAr: w.nameAr, isActive: w.isActive, isDefault: w.isDefault }); }}>تعديل</button>
+                  <IconBtnRow>
+                    <IconBtn label="تعديل" onClick={() => { setError(null); setEdit({ id: w.id, nameAr: w.nameAr, isActive: w.isActive, isDefault: w.isDefault }); }}><Pencil size={16} /></IconBtn>
+                  </IconBtnRow>
                 </td>
               </tr>
             ))}

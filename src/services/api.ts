@@ -441,7 +441,7 @@ export interface LowStockRow { productId: string; nameAr: string; baseUnitName: 
 export interface TransferRow { id: string; transferNo: string; fromName: string; toName: string; note: string; createdAt: string; itemCount: number; valueMinor: number }
 export interface TransferInput {
   fromWarehouseId: string; toWarehouseId: string; note?: string;
-  items: { productId: string; variantId: string | null; qty: string }[];
+  items: { productId: string; variantId: string | null; unitId?: string | null; qty: string }[];
 }
 export interface CountRow { id: string; countNo: string; warehouseName: string; status: string; note: string; createdAt: string; finalizedAt: string | null; itemCount: number }
 export interface CountItem { id: string; nameAr: string; variantName: string | null; baseUnitName: string; systemQtyMilli: number; countedQtyMilli: number | null }

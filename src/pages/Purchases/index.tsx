@@ -1,7 +1,8 @@
-import { Plus } from "lucide-react";
+import { Eye, Pencil, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
 import PageHeader from "../../components/PageHeader";
+import IconBtn, { IconBtnRow } from "../../components/IconBtn";
 import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
 import { formatMoney } from "../../lib/format";
 import { api, type PurchaseRow } from "../../services/api";
@@ -64,11 +65,15 @@ export default function PurchasesPage() {
                 <td className="p-3">{formatMoney(p.paidMinor)}</td><td className="p-3">{formatMoney(p.returnedMinor)}</td>
                 <td className="p-3 text-end">
                   {p.status === "draft" ? (
-                    <>
-                      <button className={btnGhost} onClick={() => setEditing(p.id)}>تعديل</button>
+                    <IconBtnRow>
+                      <IconBtn label="تعديل" onClick={() => setEditing(p.id)}><Pencil size={16} /></IconBtn>
                       <button className={btnPrimary} onClick={() => setViewing({ id: p.id, confirm: true })}>استلام</button>
-                    </>
-                  ) : <button className={btnGhost} onClick={() => setViewing({ id: p.id, confirm: false })}>عرض</button>}
+                    </IconBtnRow>
+                  ) : (
+                    <IconBtnRow>
+                      <IconBtn label="عرض" onClick={() => setViewing({ id: p.id, confirm: false })}><Eye size={16} /></IconBtn>
+                    </IconBtnRow>
+                  )}
                 </td>
               </tr>
             ))}

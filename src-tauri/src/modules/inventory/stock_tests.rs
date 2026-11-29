@@ -47,7 +47,7 @@ async fn transfer_moves_quantity_and_value_between_warehouses() {
     stock(&pool, &p, "10", "10").await;
     let t = |qty: &str, from: &str, to: &str| TransferInput {
         from_warehouse_id: from.into(), to_warehouse_id: to.into(), note: String::new(),
-        items: vec![TransferItemInput { product_id: p.clone(), variant_id: None, qty: qty.into() }],
+        items: vec![TransferItemInput { product_id: p.clone(), variant_id: None, unit_id: None, qty: qty.into() }],
     };
     transfers::create(&pool, &t("4", WH1, &w2)).await.unwrap();
     assert_eq!(qty_in(&pool, WH1, &p).await, (6000, 6000));
@@ -65,6 +65,42 @@ async fn transfer_moves_quantity_and_value_between_warehouses() {
 }
 
 #[tokio::test]
+async fn transfer_by_big_unit_converts_to_base_quantity() {
+    let pool = memory_pool().await;
+    let w2 = second_warehouse(&pool).await;
+    let p = crate::modules::test_helpers::product_with_carton(&pool, "بسكويت", "10", "15").await;
+    stock(&pool, &p, "24", "10").await; // 24 قطعة = 2 كرتونة
+
+    // تحويل 2 كرتونة = 24 قطعة بالوحدة الأساسية
+    transfers::create(&pool, &TransferInput {
+        from_warehouse_id: WH1.into(), to_warehouse_id: w2.clone(), note: String::new(),
+        items: vec![TransferItemInput { product_id: p.clone(), variant_id: None, unit_id: Some(crate::modules::test_helpers::CARTON.into()), qty: "2".into() }],
+    })
+    .await
+    .unwrap();
+    assert_eq!(qty_in(&pool, WH1, &p).await.0, 0);
+    assert_eq!(qty_in(&pool, &w2, &p).await.0, 24_000);
+
+    let saved: (Option<String>, Option<i64>) = sqlx::query_as(
+        "SELECT entered_unit_name, entered_qty_milli FROM stock_transfer_items WHERE product_id = ?1 ORDER BY rowid DESC LIMIT 1",
+    )
+    .bind(&p)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(saved.0.as_deref(), Some("كرتونة"));
+    assert_eq!(saved.1, Some(2000));
+
+    // كمية تتجاوز الرصيد بعد التحويل بالكرتونة: مرفوضة
+    assert!(transfers::create(&pool, &TransferInput {
+        from_warehouse_id: WH1.into(), to_warehouse_id: w2.clone(), note: String::new(),
+        items: vec![TransferItemInput { product_id: p.clone(), variant_id: None, unit_id: Some(crate::modules::test_helpers::CARTON.into()), qty: "1".into() }],
+    })
+    .await
+    .is_err());
+}
+
+#[tokio::test]
 async fn failed_multi_item_transfer_rolls_back_first_item() {
     let pool = memory_pool().await;
     let w2 = second_warehouse(&pool).await;
@@ -75,8 +111,8 @@ async fn failed_multi_item_transfer_rolls_back_first_item() {
     let r = transfers::create(&pool, &TransferInput {
         from_warehouse_id: WH1.into(), to_warehouse_id: w2.clone(), note: String::new(),
         items: vec![
-            TransferItemInput { product_id: a.clone(), variant_id: None, qty: "5".into() },
-            TransferItemInput { product_id: b.clone(), variant_id: None, qty: "9".into() },
+            TransferItemInput { product_id: a.clone(), variant_id: None, unit_id: None, qty: "5".into() },
+            TransferItemInput { product_id: b.clone(), variant_id: None, unit_id: None, qty: "9".into() },
         ],
     })
     .await;

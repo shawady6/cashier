@@ -5,17 +5,20 @@ use sqlx::{SqliteConnection, SqlitePool};
 use uuid::Uuid;
 
 use crate::app_core::error::AppError;
-use crate::app_core::quantity::parse_qty;
+use crate::app_core::quantity::{parse_qty, to_base_qty};
 use crate::modules::sales::checkout::next_number;
 
-use super::{allow_negative, issue, product_info, receive, warehouses::require_active, MovementRef};
+use super::{allow_negative, issue, product_info, receive, resolve_unit, warehouses::require_active, MovementRef};
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TransferItemInput {
     pub product_id: String,
     pub variant_id: Option<String>,
-    /// بالوحدة الأساسية
+    /// الوحدة التي أُدخلت بها الكمية (null أو فارغة = الوحدة الأساسية)
+    #[serde(default)]
+    pub unit_id: Option<String>,
+    /// بالوحدة المختارة أعلاه (وليس بالضرورة الوحدة الأساسية)
     pub qty: String,
 }
 
@@ -81,9 +84,14 @@ async fn create_in_tx(conn: &mut SqliteConnection, input: &TransferInput) -> Res
 
     for it in &input.items {
         let info = product_info(conn, &it.product_id, it.variant_id.as_deref()).await?;
-        let qty = parse_qty(&it.qty, info.allows_decimal)?;
-        if qty <= 0 {
+        let ru = resolve_unit(conn, &it.product_id, it.unit_id.as_deref(), None, false).await?;
+        let entered_qty = parse_qty(&it.qty, ru.allows_decimal)?;
+        if entered_qty <= 0 {
             return Err(bad("كمية النقل يجب أن تكون أكبر من صفر"));
+        }
+        let qty = if ru.is_base { entered_qty } else { to_base_qty(entered_qty, ru.factor_micro)? };
+        if qty <= 0 {
+            return Err(bad("الكمية صغيرة جدًا بعد تحويل الوحدة"));
         }
         let out = MovementRef { movement_type: "transfer_out", ref_type: "transfer", ref_id: &id, note: "" };
         let cost = issue(
@@ -94,7 +102,8 @@ async fn create_in_tx(conn: &mut SqliteConnection, input: &TransferInput) -> Res
         let inn = MovementRef { movement_type: "transfer_in", ref_type: "transfer", ref_id: &id, note: "" };
         receive(conn, &input.to_warehouse_id, &it.product_id, it.variant_id.as_deref(), qty, cost, &inn).await?;
         sqlx::query(
-            "INSERT INTO stock_transfer_items (id, transfer_id, product_id, variant_id, qty_milli, value_minor) VALUES (?1,?2,?3,?4,?5,?6)",
+            "INSERT INTO stock_transfer_items (id, transfer_id, product_id, variant_id, qty_milli, value_minor, \
+             entered_unit_id, entered_unit_name, entered_qty_milli) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
         )
         .bind(Uuid::new_v4().to_string())
         .bind(&id)
@@ -102,6 +111,9 @@ async fn create_in_tx(conn: &mut SqliteConnection, input: &TransferInput) -> Res
         .bind(&it.variant_id)
         .bind(qty)
         .bind(cost)
+        .bind(if ru.is_base { None } else { Some(ru.unit_id.clone()) })
+        .bind(if ru.is_base { None } else { Some(ru.unit_name.clone()) })
+        .bind(if ru.is_base { None } else { Some(entered_qty) })
         .execute(&mut *conn)
         .await?;
     }

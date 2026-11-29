@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
 import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
+import IconBtn, { IconBtnRow } from "../../components/IconBtn";
 import { api, type LookupItem, type LookupKind } from "../../services/api";
 
 const labels: Record<LookupKind, { one: string; add: string }> = {
@@ -74,10 +75,12 @@ export default function LookupTab({ kind }: { kind: LookupKind }) {
                 <td className="px-4 py-2">
                   <span className={i.isActive ? "text-teal-700" : "text-slate-400"}>{i.isActive ? "نشط" : "غير نشط"}</span>
                 </td>
-                <td className="px-2">
-                  <button aria-label="تعديل" className={btnGhost} onClick={() => { setError(null); setEditing(i); }}>
-                    <Pencil size={14} />
-                  </button>
+                <td className="px-2 text-end">
+                  <IconBtnRow>
+                    <IconBtn label="تعديل" onClick={() => { setError(null); setEditing(i); }}>
+                      <Pencil size={16} />
+                    </IconBtn>
+                  </IconBtnRow>
                 </td>
               </tr>
             ))}

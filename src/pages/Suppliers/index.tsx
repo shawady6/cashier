@@ -1,8 +1,9 @@
-import { Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
 import PageHeader from "../../components/PageHeader";
+import IconBtn, { IconBtnRow } from "../../components/IconBtn";
 import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
 import { formatMoney } from "../../lib/format";
 import { api, type Supplier, type SupplierInput } from "../../services/api";
@@ -63,9 +64,11 @@ export default function SuppliersPage() {
                 <td className="p-3">{formatMoney(s.balanceMinor)}</td>
                 <td className="p-3">{s.isActive ? "نشط" : "موقوف"}</td>
                 <td className="p-3 text-end">
-                  <button className={btnGhost} onClick={() => { setError(null); setEdit({ id: s.id, nameAr: s.nameAr, phone: s.phone, address: s.address, notes: s.notes, isActive: s.isActive }); }}>
-                    تعديل
-                  </button>
+                  <IconBtnRow>
+                    <IconBtn label="تعديل البيانات" onClick={() => { setError(null); setEdit({ id: s.id, nameAr: s.nameAr, phone: s.phone, address: s.address, notes: s.notes, isActive: s.isActive }); }}>
+                      <Pencil size={16} />
+                    </IconBtn>
+                  </IconBtnRow>
                 </td>
               </tr>
             ))}

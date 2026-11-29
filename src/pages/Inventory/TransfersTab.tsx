@@ -5,9 +5,16 @@ import ItemPicker from "../../components/ItemPicker";
 import Modal from "../../components/Modal";
 import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
 import { formatMoney } from "../../lib/format";
-import { api, type TransferRow, type Warehouse } from "../../services/api";
+import { api, type SellUnit, type TransferRow, type Warehouse } from "../../services/api";
 
-interface Line { productId: string; variantId: string | null; name: string; unit: string; qty: string }
+interface Line {
+  productId: string;
+  variantId: string | null;
+  name: string;
+  units: SellUnit[];
+  unitId: string;
+  qty: string;
+}
 
 export default function TransfersTab() {
   const [rows, setRows] = useState<TransferRow[]>([]);
@@ -34,7 +41,7 @@ export default function TransfersTab() {
         fromWarehouseId: from,
         toWarehouseId: to,
         note,
-        items: lines.map((l) => ({ productId: l.productId, variantId: l.variantId, qty: l.qty })),
+        items: lines.map((l) => ({ productId: l.productId, variantId: l.variantId, unitId: l.unitId || null, qty: l.qty })),
       });
       setOpen(false);
       setLines([]);
@@ -89,7 +96,21 @@ export default function TransfersTab() {
                 </select>
               </label>
             </div>
-            <ItemPicker onPick={(s) => setLines((ls) => [...ls, { productId: s.productId, variantId: s.variantId, name: s.nameAr + (s.variantName ? ` — ${s.variantName}` : ""), unit: s.baseUnitName, qty: "1" }])} />
+            <ItemPicker
+              onPick={(s) =>
+                setLines((ls) => [
+                  ...ls,
+                  {
+                    productId: s.productId,
+                    variantId: s.variantId,
+                    name: s.nameAr + (s.variantName ? ` — ${s.variantName}` : ""),
+                    units: s.units,
+                    unitId: s.defaultUnitId,
+                    qty: "1",
+                  },
+                ])
+              }
+            />
             <table className="w-full text-sm">
               <tbody>
                 {lines.map((l, i) => (
@@ -98,7 +119,21 @@ export default function TransfersTab() {
                     <td className="p-2 w-32">
                       <input className={inputClass} dir="ltr" inputMode="decimal" value={l.qty} onChange={(e) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, qty: e.target.value } : x)))} />
                     </td>
-                    <td className="p-2 text-slate-500">{l.unit}</td>
+                    <td className="p-2 w-36">
+                      {l.units.length > 1 ? (
+                        <select
+                          className={inputClass}
+                          value={l.unitId}
+                          onChange={(e) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, unitId: e.target.value } : x)))}
+                        >
+                          {l.units.map((u) => (
+                            <option key={u.unitId} value={u.unitId}>{u.nameAr}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className="text-slate-500">{l.units[0]?.nameAr}</span>
+                      )}
+                    </td>
                     <td className="p-2"><button aria-label="حذف" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}><Trash2 size={16} /></button></td>
                   </tr>
                 ))}

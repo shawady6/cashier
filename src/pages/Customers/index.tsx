@@ -1,8 +1,9 @@
-import { Plus } from "lucide-react";
+import { FileText, Pencil, Plus, Wallet } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
 import PageHeader from "../../components/PageHeader";
+import IconBtn, { IconBtnRow } from "../../components/IconBtn";
 import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
 import { formatMoney, minorToInput } from "../../lib/format";
 import { api, type Customer, type CustomerInput, type Statement } from "../../services/api";
@@ -60,9 +61,13 @@ export default function CustomersPage() {
                 <td className="p-3">{c.creditLimitMinor > 0 ? formatMoney(c.creditLimitMinor) : "بلا حد"}</td>
                 <td className={`p-3 font-semibold ${c.balanceMinor > 0 ? "text-red-600" : ""}`}>{formatMoney(c.balanceMinor)}</td>
                 <td className="p-3 text-end whitespace-nowrap">
-                  <button className={btnGhost} onClick={() => api.customerStatement(c.id).then(setStmt).catch((e) => setError(String(e)))}>كشف حساب</button>
-                  {c.balanceMinor > 0 && <button className={btnGhost} onClick={() => { setError(null); setMsg(null); setPayAmount(minorToInput(c.balanceMinor)); setPay(c); }}>سداد</button>}
-                  <button className={btnGhost} onClick={() => { setError(null); setEdit({ id: c.id, nameAr: c.nameAr, phone: c.phone, address: c.address, notes: c.notes, creditLimit: c.creditLimitMinor ? minorToInput(c.creditLimitMinor) : "", isActive: c.isActive }); }}>تعديل</button>
+                  <IconBtnRow>
+                    <IconBtn label="كشف حساب" onClick={() => api.customerStatement(c.id).then(setStmt).catch((e) => setError(String(e)))}><FileText size={16} /></IconBtn>
+                    {c.balanceMinor > 0 && (
+                      <IconBtn label="سداد" onClick={() => { setError(null); setMsg(null); setPayAmount(minorToInput(c.balanceMinor)); setPay(c); }}><Wallet size={16} /></IconBtn>
+                    )}
+                    <IconBtn label="تعديل البيانات" onClick={() => { setError(null); setEdit({ id: c.id, nameAr: c.nameAr, phone: c.phone, address: c.address, notes: c.notes, creditLimit: c.creditLimitMinor ? minorToInput(c.creditLimitMinor) : "", isActive: c.isActive }); }}><Pencil size={16} /></IconBtn>
+                  </IconBtnRow>
                 </td>
               </tr>
             ))}
