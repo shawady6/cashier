@@ -66,8 +66,8 @@ export default function Dashboard() {
 
   const staleSession = d.session && ymd(new Date(d.session.openedAt)) !== ymd(now);
   const alerts: { to: string; text: string; tone: "warn" | "info" }[] = [];
-  if (d.low.length > 0) alerts.push({ to: "/inventory", text: `${d.low.length.toLocaleString("ar-EG")} صنف وصل لحد إعادة الطلب أو أقل`, tone: "warn" });
-  if (d.drafts > 0) alerts.push({ to: "/purchases", text: `${d.drafts.toLocaleString("ar-EG")} فاتورة شراء مسودة لم تُستلم`, tone: "warn" });
+  if (d.low.length > 0) alerts.push({ to: "/inventory", text: `${d.low.length.toLocaleString("en-US")} صنف وصل لحد إعادة الطلب أو أقل`, tone: "warn" });
+  if (d.drafts > 0) alerts.push({ to: "/purchases", text: `${d.drafts.toLocaleString("en-US")} فاتورة شراء مسودة لم تُستلم`, tone: "warn" });
   if (staleSession) alerts.push({ to: "/expenses", text: "وردية الخزينة مفتوحة من يوم سابق", tone: "warn" });
   if (d.debts && d.debts.receivablesMinor > 0) alerts.push({ to: "/customers", text: `مستحق على العملاء ${formatMoney(d.debts.receivablesMinor)}`, tone: "info" });
   if (d.debts && d.debts.payablesMinor > 0) alerts.push({ to: "/suppliers", text: `مستحق للموردين ${formatMoney(d.debts.payablesMinor)}`, tone: "info" });
@@ -89,7 +89,7 @@ export default function Dashboard() {
           value={d.today ? formatMoney(d.today.netSalesMinor) : "…"}
           hint={d.yesterday ? `أمس: ${formatMoney(d.yesterday.netSalesMinor)}` : undefined}
         />
-        <StatCard label="عدد الفواتير" value={d.today ? d.today.invoices.toLocaleString("ar-EG") : "…"} hint={d.yesterday ? `أمس: ${d.yesterday.invoices.toLocaleString("ar-EG")}` : undefined} />
+        <StatCard label="عدد الفواتير" value={d.today ? d.today.invoices.toLocaleString("en-US") : "…"} hint={d.yesterday ? `أمس: ${d.yesterday.invoices.toLocaleString("en-US")}` : undefined} />
         <StatCard
           label="ربح اليوم"
           value={d.today ? `${formatMoney(d.today.profitMinor)} (${formatBp(d.today.marginBp)})` : "…"}
@@ -110,7 +110,7 @@ export default function Dashboard() {
                   <div className="w-1/2 rounded-t bg-teal-500" style={{ height: `${(w.sales / maxBar) * 100}%` }} title={`المبيعات: ${formatMoney(w.sales)}`} />
                   <div className="w-1/2 rounded-t bg-amber-400" style={{ height: `${(Math.max(w.profit, 0) / maxBar) * 100}%` }} title={`الربح: ${formatMoney(w.profit)}`} />
                 </div>
-                <span className="text-xs text-slate-500">{w.date.toLocaleDateString("ar-EG", { weekday: "short" })}</span>
+                <span className="text-xs text-slate-500">{w.date.toLocaleDateString("en-US", { weekday: "short" })}</span>
               </div>
             ))}
           </div>
@@ -128,7 +128,7 @@ export default function Dashboard() {
             <ol className="space-y-2 text-sm">
               {d.top.map((p, i) => (
                 <li key={`${p.productId}-${p.variantId ?? ""}`} className="flex items-center justify-between gap-2">
-                  <span>{(i + 1).toLocaleString("ar-EG")}. {p.nameAr}{p.variantName ? ` - ${p.variantName}` : ""}</span>
+                  <span>{(i + 1).toLocaleString("en-US")}. {p.nameAr}{p.variantName ? ` - ${p.variantName}` : ""}</span>
                   <span className="text-slate-500">{formatQty(p.qtyBaseMilli)}</span>
                 </li>
               ))}

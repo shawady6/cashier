@@ -66,8 +66,8 @@ export default function SalesPage() {
             {rows.map((r) => (
               <tr key={r.id} className="border-t border-slate-100 dark:border-slate-700">
                 <td className="px-4 py-2 text-end font-medium" dir="ltr">{r.invoiceNo}</td>
-                <td className="px-4 py-2">{new Date(r.createdAt).toLocaleString("ar-EG")}</td>
-                <td className="px-4 py-2">{r.itemCount.toLocaleString("ar-EG")}</td>
+                <td className="px-4 py-2">{new Date(r.createdAt).toLocaleString("en-US")}</td>
+                <td className="px-4 py-2">{r.itemCount.toLocaleString("en-US")}</td>
                 <td className="px-4 py-2 font-semibold">{formatMoney(r.totalMinor)}</td>
                 <td className="px-4 py-2">{r.customerName ?? "—"}</td>
                 <td className="px-4 py-2">{r.returnedMinor > 0 ? <span className="text-amber-600">{formatMoney(r.returnedMinor)}</span> : "—"}</td>
@@ -82,7 +82,7 @@ export default function SalesPage() {
       {detail && !returning && (
         <Modal wide title={`فاتورة ${detail.invoiceNo}`} onClose={() => setDetail(null)}>
           <div className="space-y-4 text-sm">
-            <div className="text-slate-500">{new Date(detail.createdAt).toLocaleString("ar-EG")}</div>
+            <div className="text-slate-500">{new Date(detail.createdAt).toLocaleString("en-US")}</div>
             <table className="w-full">
               <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40"><tr>
                 <th className="py-1 text-start">البند</th><th className="text-start">الكمية</th><th className="text-start">السعر</th>
@@ -122,7 +122,7 @@ export default function SalesPage() {
                 {detail.returns.map((r) => (
                   <div key={r.id} className="flex justify-between">
                     <span dir="ltr">{r.returnNo}</span>
-                    <span>{new Date(r.createdAt).toLocaleString("ar-EG")} · {methodLabel[r.refundMethod]} {r.reason && `· ${r.reason}`}</span>
+                    <span>{new Date(r.createdAt).toLocaleString("en-US")} · {methodLabel[r.refundMethod]} {r.reason && `· ${r.reason}`}</span>
                     <span>{formatMoney(r.refundMinor)}</span>
                   </div>
                 ))}

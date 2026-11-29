@@ -110,7 +110,7 @@ export default function AuditSection() {
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} className={`border-t border-slate-100 dark:border-slate-700 ${r.success ? "" : "text-red-700"}`}>
-                <td className="whitespace-nowrap py-1.5 text-xs">{new Date(r.createdAt).toLocaleString("ar-EG")}</td>
+                <td className="whitespace-nowrap py-1.5 text-xs">{new Date(r.createdAt).toLocaleString("en-US")}</td>
                 <td>{r.username || "—"}</td>
                 <td>{EVENT_LABEL[r.event] ?? r.event}{r.approvedBy ? " ✓" : ""}</td>
                 <td className="text-xs text-slate-600 dark:text-slate-300">{r.detail}</td>

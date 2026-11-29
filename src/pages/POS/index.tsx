@@ -57,7 +57,7 @@ export default function PosPage() {
   async function suspend() {
     if (!hasItems) return;
     try {
-      const label = `فاتورة ${new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}`;
+      const label = `فاتورة ${new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}`;
       await api.suspendSale(label, cart.serialize());
       cart.clear();
       notify("تم تعليق الفاتورة", "ok");

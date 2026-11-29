@@ -16,8 +16,8 @@ const KIND_LABEL: Record<BackupInfo["kind"], string> = {
 const keyOf = (b: BackupInfo) => `${b.location}/${b.fileName}`;
 
 function formatSize(bytes: number): string {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024)).toLocaleString("ar-EG")} ك.ب`;
-  return `${(bytes / (1024 * 1024)).toLocaleString("ar-EG", { maximumFractionDigits: 1 })} م.ب`;
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024)).toLocaleString("en-US")} ك.ب`;
+  return `${(bytes / (1024 * 1024)).toLocaleString("en-US", { maximumFractionDigits: 1 })} م.ب`;
 }
 
 export default function BackupSection() {
@@ -204,7 +204,7 @@ export default function BackupSection() {
                 const c = checks[k];
                 return (
                   <tr key={k} className="border-b border-slate-100 dark:border-slate-700/60">
-                    <td className="py-2">{new Date(b.modifiedAt * 1000).toLocaleString("ar-EG")}</td>
+                    <td className="py-2">{new Date(b.modifiedAt * 1000).toLocaleString("en-US")}</td>
                     <td>{KIND_LABEL[b.kind]}</td>
                     <td>{b.location === "local" ? "داخل البرنامج" : "خارجي"}</td>
                     <td>{formatSize(b.sizeBytes)}</td>
@@ -245,7 +245,7 @@ export default function BackupSection() {
         <Modal title="استعادة نسخة احتياطية" onClose={() => setRestoring(null)}>
           <div className="space-y-4 text-sm">
             <p>
-              ستُستبدل بيانات البرنامج الحالية بنسخة {new Date(restoring.modifiedAt * 1000).toLocaleString("ar-EG")}، وكل ما سُجّل بعدها لن يظهر. تُحفظ نسخة أمان من البيانات الحالية قبل الاستبدال، ثم يُعاد تشغيل البرنامج.
+              ستُستبدل بيانات البرنامج الحالية بنسخة {new Date(restoring.modifiedAt * 1000).toLocaleString("en-US")}، وكل ما سُجّل بعدها لن يظهر. تُحفظ نسخة أمان من البيانات الحالية قبل الاستبدال، ثم يُعاد تشغيل البرنامج.
             </p>
             <div className="flex gap-3">
               <button type="button" className={btnPrimary} disabled={busy} onClick={() => void restore(restoring)}>

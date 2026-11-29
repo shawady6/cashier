@@ -24,7 +24,7 @@ const methodLabel: Record<string, string> = { cash: "نقدًا", card: "كار�
 /** إيصال للمعاينة والطباعة عبر طباعة ويندوز (58 أو 80 مم). كل الأرقام جاهزة من Rust. */
 export default function Receipt({ sale, settings }: { sale: SaleDetail; settings: ReceiptSettings }) {
   const mm = settings.paperWidth;
-  const date = new Date(sale.createdAt).toLocaleString("ar-EG");
+  const date = new Date(sale.createdAt).toLocaleString("en-US");
   return (
     <>
       <style>{`@media print { @page { size: ${mm}mm auto; margin: 0 } }`}</style>

@@ -42,7 +42,7 @@ export default function SuspendedDialog({ onResume, onClose }: { onResume: (s: S
             <li key={s.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-3 dark:border-slate-700">
               <div>
                 <div className="font-medium">{s.label || "فاتورة معلّقة"}</div>
-                <div className="text-xs text-slate-500">{new Date(s.createdAt).toLocaleString("ar-EG")} · {count} بند</div>
+                <div className="text-xs text-slate-500">{new Date(s.createdAt).toLocaleString("en-US")} · {count} بند</div>
               </div>
               <div className="flex gap-2">
                 <button className={btnPrimary} onClick={() => resume(s.id)}><Play size={14} /> استرجاع</button>

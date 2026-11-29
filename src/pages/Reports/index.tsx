@@ -158,7 +158,7 @@ export default function ReportsPage() {
       {tab === "sales" && sales && (
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard label="عدد الفواتير" value={sales.invoices.toLocaleString("ar-EG")} />
+            <StatCard label="عدد الفواتير" value={sales.invoices.toLocaleString("en-US")} />
             <StatCard label="إجمالي المبيعات" value={formatMoney(sales.totalMinor)} />
             <StatCard label="المرتجعات" value={formatMoney(sales.returnsMinor)} />
             <StatCard label="صافي المبيعات" value={formatMoney(sales.netSalesMinor)} />
@@ -175,8 +175,8 @@ export default function ReportsPage() {
               {sales.byDay.length === 0 && <Empty cols={6} />}
               {[...sales.byDay].reverse().map((d) => (
                 <tr key={d.day} className="border-t border-slate-100 dark:border-slate-700">
-                  <td className={td}>{new Date(`${d.day}T00:00:00`).toLocaleDateString("ar-EG")}</td>
-                  <td className={td}>{d.invoices.toLocaleString("ar-EG")}</td>
+                  <td className={td}>{new Date(`${d.day}T00:00:00`).toLocaleDateString("en-US")}</td>
+                  <td className={td}>{d.invoices.toLocaleString("en-US")}</td>
                   <td className={td}>{formatMoney(d.totalMinor)}</td>
                   <td className={td}>{d.returnsMinor > 0 ? formatMoney(d.returnsMinor) : "—"}</td>
                   <td className={td}>{formatMoney(d.cogsMinor)}</td>
@@ -203,7 +203,7 @@ export default function ReportsPage() {
                   {sales.byCashier.map((c) => (
                     <tr key={c.userId ?? "none"} className="border-t border-slate-100 dark:border-slate-700">
                       <td className={td}>{c.name}</td>
-                      <td className={td}>{c.invoices.toLocaleString("ar-EG")}</td>
+                      <td className={td}>{c.invoices.toLocaleString("en-US")}</td>
                       <td className={td}>{formatMoney(c.totalMinor)}</td>
                       <td className={td}>{c.discountsMinor > 0 ? formatMoney(c.discountsMinor) : "—"}</td>
                       <td className={td}>{c.returnsMinor > 0 ? formatMoney(c.returnsMinor) : "—"}</td>
@@ -242,7 +242,7 @@ export default function ReportsPage() {
       {tab === "purchases" && purchases && (
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard label="فواتير مستلمة" value={purchases.invoices.toLocaleString("ar-EG")} />
+            <StatCard label="فواتير مستلمة" value={purchases.invoices.toLocaleString("en-US")} />
             <StatCard label="إجمالي المشتريات" value={formatMoney(purchases.totalMinor)} />
             <StatCard label="المرتجعات" value={formatMoney(purchases.returnedMinor)} />
             <StatCard label="المدفوع للموردين" value={formatMoney(purchases.paidMinor)} />
@@ -255,7 +255,7 @@ export default function ReportsPage() {
               {purchases.bySupplier.length === 0 && <Empty cols={5} />}
               {purchases.bySupplier.map((s) => (
                 <tr key={s.supplierId} className="border-t border-slate-100 dark:border-slate-700">
-                  <td className={td}>{s.nameAr}</td><td className={td}>{s.invoices.toLocaleString("ar-EG")}</td>
+                  <td className={td}>{s.nameAr}</td><td className={td}>{s.invoices.toLocaleString("en-US")}</td>
                   <td className={td}>{formatMoney(s.totalMinor)}</td><td className={td}>{formatMoney(s.returnedMinor)}</td><td className={td}>{formatMoney(s.paidMinor)}</td>
                 </tr>
               ))}
@@ -325,8 +325,8 @@ export default function ReportsPage() {
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-3">
             <StatCard label="قيمة المخزون (بالتكلفة)" value={formatMoney(inv.totalValueMinor)} />
-            <StatCard label="أصناف بها رصيد" value={inv.itemsInStock.toLocaleString("ar-EG")} />
-            <StatCard label="أصناف تحت حد الطلب" value={inv.lowStockCount.toLocaleString("ar-EG")} />
+            <StatCard label="أصناف بها رصيد" value={inv.itemsInStock.toLocaleString("en-US")} />
+            <StatCard label="أصناف تحت حد الطلب" value={inv.lowStockCount.toLocaleString("en-US")} />
           </div>
           <Table>
             <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40"><tr><th className={th}>المخزن</th><th className={th}>القيمة</th></tr></thead>

@@ -92,7 +92,7 @@ export default function UsersSection() {
                   <td className="py-2">{u.displayName}{u.id === me?.userId ? " (أنت)" : ""}</td>
                   <td dir="ltr" className="text-end">{u.username}</td>
                   <td>{u.roleName}</td>
-                  <td className="text-xs text-slate-500">{u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString("ar-EG") : "—"}</td>
+                  <td className="text-xs text-slate-500">{u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString("en-US") : "—"}</td>
                   <td>{u.isActive ? <span className="text-teal-700">نشط</span> : <span className="text-slate-400">معطّل</span>}{u.hasPin ? " · PIN" : ""}</td>
                   <td className="py-2 text-end">
                     <IconBtnRow>

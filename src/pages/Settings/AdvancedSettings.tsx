@@ -293,7 +293,7 @@ function ScannerPanel() {
 }
 
 function formatMb(bytes: number): string {
-  return `${(bytes / (1024 * 1024)).toLocaleString("ar-EG", { maximumFractionDigits: 1 })} م.ب`;
+  return `${(bytes / (1024 * 1024)).toLocaleString("en-US", { maximumFractionDigits: 1 })} م.ب`;
 }
 
 function UpdatesPanel() {
@@ -380,7 +380,7 @@ function UpdatesPanel() {
         <div className="space-y-3 rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-900">
           <div>
             يتوفر إصدار <span dir="ltr" className="font-semibold">{info.version}</span>
-            {info.date ? ` · ${new Date(info.date).toLocaleDateString("ar-EG")}` : ""}
+            {info.date ? ` · ${new Date(info.date).toLocaleDateString("en-US")}` : ""}
           </div>
           {info.notes && <div className="whitespace-pre-wrap">{info.notes}</div>}
           <button type="button" className={btnPrimary} disabled={installing} onClick={() => setConfirm(true)}>

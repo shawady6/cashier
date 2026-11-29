@@ -1,7 +1,8 @@
 // عرض فقط. لا حسابات مالية هنا: القيم تصل من Rust بالقروش/الألف جاهزة.
 
-const money = new Intl.NumberFormat("ar-EG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const qty = new Intl.NumberFormat("ar-EG", { minimumFractionDigits: 0, maximumFractionDigits: 3 });
+// أرقام إنجليزية (لاتينية) في كل عرض بالتطبيق، لتطابق باقي البيانات (هاتف/باركود/SKU/فواتير).
+const money = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const qty = new Intl.NumberFormat("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 3 });
 
 export function formatMoney(minor: number): string {
   return `${money.format(minor / 100)} ج.م`;
@@ -51,5 +52,5 @@ export function formatBigUnitStock(
 
 /** نسبة من نقاط أساسية جاهزة من Rust (10000 = 100%) للعرض فقط. */
 export function formatBp(bp: number): string {
-  return `${(bp / 100).toLocaleString("ar-EG", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+  return `${(bp / 100).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 }
