@@ -44,6 +44,19 @@ pub struct SalesReport {
     pub margin_bp: i64,
     pub by_day: Vec<DayRow>,
     pub by_method: Vec<MethodRow>,
+    pub by_cashier: Vec<CashierRow>,
+}
+
+#[derive(Debug, Default, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CashierRow {
+    pub user_id: Option<String>,
+    pub name: String,
+    pub invoices: i64,
+    pub total_minor: i64,
+    pub discounts_minor: i64,
+    pub returns_minor: i64,
+    pub net_minor: i64,
 }
 
 /// مرتجعات بند: القيمة، وقيمتها بدون الضريبة (بنسبة ضريبة البند الأصلي)، وتكلفتها.
@@ -120,6 +133,41 @@ pub async fn sales_report(pool: &SqlitePool, range: &Range) -> Result<SalesRepor
     .fetch_all(pool)
     .await?;
     rep.by_method = methods.into_iter().map(|(method, received_minor, refunded_minor)| MethodRow { method, received_minor, refunded_minor }).collect();
+
+    let sold_by_cashier: Vec<(Option<String>, Option<String>, i64, i64, i64)> = sqlx::query_as(&format!(
+        "SELECT s.cashier_id, u.display_name, COUNT(*), COALESCE(SUM(s.total_minor), 0),                 COALESCE(SUM(s.item_discount_minor + s.invoice_discount_minor), 0)          FROM sales s LEFT JOIN users u ON u.id = s.cashier_id WHERE {} GROUP BY s.cashier_id",
+        in_range("s.created_at")
+    ))
+    .bind(&from)
+    .bind(&to)
+    .fetch_all(pool)
+    .await?;
+    let returned_by_cashier: Vec<(Option<String>, i64)> = sqlx::query_as(&format!(
+        "SELECT r.user_id, COALESCE(SUM(ri.refund_minor), 0)          FROM sales_return_items ri JOIN sales_returns r ON r.id = ri.return_id          WHERE {} GROUP BY r.user_id",
+        in_range("r.created_at")
+    ))
+    .bind(&from)
+    .bind(&to)
+    .fetch_all(pool)
+    .await?;
+    let mut by_cashier: BTreeMap<Option<String>, CashierRow> = BTreeMap::new();
+    for (uid, name, n, total, disc) in sold_by_cashier {
+        by_cashier.insert(
+            uid.clone(),
+            CashierRow { user_id: uid, name: name.unwrap_or_else(|| "بدون مستخدم (قبل التفعيل)".into()), invoices: n, total_minor: total, discounts_minor: disc, ..Default::default() },
+        );
+    }
+    for (uid, refund) in returned_by_cashier {
+        by_cashier.entry(uid).or_insert_with(CashierRow::default).returns_minor += refund;
+    }
+    rep.by_cashier = by_cashier
+        .into_values()
+        .map(|mut c| {
+            c.net_minor = c.total_minor - c.returns_minor;
+            c
+        })
+        .collect();
+    rep.by_cashier.sort_by(|a, b| b.total_minor.cmp(&a.total_minor));
     Ok(rep)
 }
 

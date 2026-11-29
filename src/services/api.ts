@@ -205,6 +205,7 @@ export interface SalesDayRow {
   cogsMinor: number;
   profitMinor: number;
 }
+export interface CashierRow { userId: string | null; name: string; invoices: number; totalMinor: number; discountsMinor: number; returnsMinor: number; netMinor: number }
 export interface SalesReport {
   invoices: number;
   grossMinor: number;
@@ -219,7 +220,9 @@ export interface SalesReport {
   marginBp: number;
   byDay: SalesDayRow[];
   byMethod: { method: string; receivedMinor: number; refundedMinor: number }[];
+  byCashier: CashierRow[];
 }
+export interface CashierRow { userId: string | null; name: string; invoices: number; totalMinor: number; discountsMinor: number; returnsMinor: number; netMinor: number }
 export interface ProductProfitRow {
   productId: string;
   variantId: string | null;

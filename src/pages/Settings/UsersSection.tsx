@@ -81,26 +81,32 @@ export default function UsersSection() {
                 <th className="text-start">الدور</th>
                 <th className="text-start">آخر دخول</th>
                 <th className="text-start">الحالة</th>
-                <th />
+                <th className="w-40" />
               </tr>
             </thead>
             <tbody>
               {users.map((u) => (
-                <tr key={u.id} className="border-t border-slate-100 dark:border-slate-700">
+                <tr key={u.id} className="border-t border-slate-100 align-top dark:border-slate-700">
                   <td className="py-2">{u.displayName}{u.id === me?.userId ? " (أنت)" : ""}</td>
                   <td dir="ltr" className="text-start">{u.username}</td>
                   <td>{u.roleName}</td>
                   <td className="text-xs text-slate-500">{u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString("ar-EG") : "—"}</td>
                   <td>{u.isActive ? <span className="text-teal-700">نشط</span> : <span className="text-slate-400">معطّل</span>}{u.hasPin ? " · PIN" : ""}</td>
-                  <td className="space-x-2 space-x-reverse whitespace-nowrap text-end">
-                    <button className="text-teal-700 hover:underline" onClick={() => setEditUser({ ...u })}>تعديل</button>
-                    <button className="text-teal-700 hover:underline" onClick={() => setResetFor(u)}>إعادة تعيين الباسورد</button>
-                    {u.hasPin && <button className="text-teal-700 hover:underline" onClick={() => void run(() => api.clearUserPin(u.id), "تم حذف الـ PIN")}>حذف PIN</button>}
-                    {u.id !== me?.userId && (
-                      <button className="text-red-600 hover:underline" onClick={() => void run(() => api.setUserActive(u.id, !u.isActive), u.isActive ? "تم التعطيل" : "تم التفعيل")}>
-                        {u.isActive ? "تعطيل" : "تفعيل"}
-                      </button>
-                    )}
+                  <td className="py-2 text-end">
+                    <div className="inline-flex flex-col items-stretch gap-1">
+                      <button className="rounded-md px-2 py-1 text-start text-teal-700 hover:bg-teal-50 dark:hover:bg-teal-900/30" onClick={() => setEditUser({ ...u })}>تعديل البيانات</button>
+                      <button className="rounded-md px-2 py-1 text-start text-teal-700 hover:bg-teal-50 dark:hover:bg-teal-900/30" onClick={() => setResetFor(u)}>إعادة تعيين الباسورد</button>
+                      {u.hasPin && (
+                        <button className="rounded-md px-2 py-1 text-start text-teal-700 hover:bg-teal-50 dark:hover:bg-teal-900/30" onClick={() => void run(() => api.clearUserPin(u.id), "تم حذف الـ PIN")}>
+                          حذف الـ PIN
+                        </button>
+                      )}
+                      {u.id !== me?.userId && (
+                        <button className="rounded-md px-2 py-1 text-start text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30" onClick={() => void run(() => api.setUserActive(u.id, !u.isActive), u.isActive ? "تم التعطيل" : "تم التفعيل")}>
+                          {u.isActive ? "تعطيل الحساب" : "تفعيل الحساب"}
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}

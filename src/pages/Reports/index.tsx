@@ -192,6 +192,29 @@ export default function ReportsPage() {
               ))}
             </div>
           )}
+          {sales.byCashier.length > 0 && (
+            <div>
+              <h3 className="mb-2 font-semibold">مبيعات كل موظف</h3>
+              <Table>
+                <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40"><tr>
+                  <th className={th}>الموظف</th><th className={th}>الفواتير</th><th className={th}>الإجمالي</th><th className={th}>الخصومات</th><th className={th}>المرتجعات</th><th className={th}>الصافي</th>
+                </tr></thead>
+                <tbody>
+                  {sales.byCashier.map((c) => (
+                    <tr key={c.userId ?? "none"} className="border-t border-slate-100 dark:border-slate-700">
+                      <td className={td}>{c.name}</td>
+                      <td className={td}>{c.invoices.toLocaleString("ar-EG")}</td>
+                      <td className={td}>{formatMoney(c.totalMinor)}</td>
+                      <td className={td}>{c.discountsMinor > 0 ? formatMoney(c.discountsMinor) : "—"}</td>
+                      <td className={td}>{c.returnsMinor > 0 ? formatMoney(c.returnsMinor) : "—"}</td>
+                      <td className={`${td} font-semibold`}>{formatMoney(c.netMinor)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+              <p className="mt-1 text-xs text-slate-500">لتفاصيل كل فاتورة لموظف معيّن أو تنبيهات الخصومات والمرتجعات بموافقة مدير، راجع سجل التدقيق في الإعدادات.</p>
+            </div>
+          )}
         </div>
       )}
 
