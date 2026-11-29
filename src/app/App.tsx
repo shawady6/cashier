@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
-import ComingSoon from "../components/ComingSoon";
 import MainLayout from "../layouts/MainLayout";
 import CategoriesPage from "../pages/Categories";
 import CustomersPage from "../pages/Customers";
@@ -15,7 +14,17 @@ import SalesPage from "../pages/Sales";
 import SettingsPage from "../pages/Settings";
 import SuppliersPage from "../pages/Suppliers";
 import { useSettingsStore } from "../store/settingsStore";
+import AuthGate from "../pages/Auth/AuthGate";
+import { useAuthStore } from "../store/authStore";
 import { navItems } from "./navigation";
+
+/** الرئيسية للتقارير؛ غير المخوّل يُحوَّل لأول صفحة مسموحة. */
+function Home() {
+  const session = useAuthStore((s) => s.session);
+  if (session?.permissions.includes("reports")) return <Dashboard />;
+  const first = navItems.find((i) => i.path !== "/" && (!i.anyOf || i.anyOf.some((p) => session?.permissions.includes(p))));
+  return <Navigate to={first?.path ?? "/settings"} replace />;
+}
 
 export default function App() {
   const load = useSettingsStore((s) => s.load);
@@ -25,10 +34,11 @@ export default function App() {
   }, [load]);
 
   return (
+    <AuthGate>
     <HashRouter>
       <Routes>
         <Route element={<MainLayout />}>
-          <Route index element={<Dashboard />} />
+          <Route index element={<Home />} />
           <Route path="pos" element={<PosPage />} />
           <Route path="sales" element={<SalesPage />} />
           <Route path="products" element={<ProductsPage />} />
@@ -40,18 +50,10 @@ export default function App() {
           <Route path="expenses" element={<TreasuryPage />} />
           <Route path="reports" element={<ReportsPage />} />
           <Route path="settings" element={<SettingsPage />} />
-          {navItems
-            .filter((item) => item.phase > 5)
-            .map((item) => (
-              <Route
-                key={item.path}
-                path={item.path}
-                element={<ComingSoon title={item.label} phase={item.phase} />}
-              />
-            ))}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
     </HashRouter>
+    </AuthGate>
   );
 }

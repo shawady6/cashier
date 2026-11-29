@@ -93,16 +93,21 @@ pub(super) async fn summary(conn: &mut SqliteConnection, id: &str) -> Result<Ses
 }
 
 pub async fn open(pool: &SqlitePool, opening: &str, note: &str) -> Result<String, AppError> {
+    open_as(pool, opening, note, None).await
+}
+
+pub async fn open_as(pool: &SqlitePool, opening: &str, note: &str, user: Option<&str>) -> Result<String, AppError> {
     let opening = parse_minor(opening)?;
     let mut tx = pool.begin().await?;
     if open_session_id(&mut tx).await?.is_some() {
         return bad("توجد وردية مفتوحة بالفعل. أغلقها أولًا");
     }
     let id = Uuid::new_v4().to_string();
-    sqlx::query("INSERT INTO cash_sessions (id, opening_minor, note) VALUES (?1,?2,?3)")
+    sqlx::query("INSERT INTO cash_sessions (id, opening_minor, note, opened_by) VALUES (?1,?2,?3,?4)")
         .bind(&id)
         .bind(opening)
         .bind(note.trim())
+        .bind(user)
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
@@ -119,6 +124,10 @@ pub async fn current(pool: &SqlitePool) -> Result<Option<SessionSummary>, AppErr
 }
 
 pub async fn close(pool: &SqlitePool, id: &str, counted: &str, note: &str) -> Result<SessionSummary, AppError> {
+    close_as(pool, id, counted, note, None).await
+}
+
+pub async fn close_as(pool: &SqlitePool, id: &str, counted: &str, note: &str, user: Option<&str>) -> Result<SessionSummary, AppError> {
     let counted = parse_minor(counted)?;
     let mut tx = pool.begin().await?;
     let status: Option<String> = sqlx::query_scalar("SELECT status FROM cash_sessions WHERE id = ?1")
@@ -133,13 +142,14 @@ pub async fn close(pool: &SqlitePool, id: &str, counted: &str, note: &str) -> Re
     let expected = summary(&mut tx, id).await?.expected_cash_minor;
     sqlx::query(
         "UPDATE cash_sessions SET status='closed', closed_at=strftime('%Y-%m-%dT%H:%M:%SZ','now'), \
-         expected_cash_minor=?2, counted_cash_minor=?3, difference_minor=?4, note=CASE WHEN ?5 = '' THEN note ELSE ?5 END WHERE id=?1",
+         expected_cash_minor=?2, counted_cash_minor=?3, difference_minor=?4, note=CASE WHEN ?5 = '' THEN note ELSE ?5 END, closed_by=?6 WHERE id=?1",
     )
     .bind(id)
     .bind(expected)
     .bind(counted)
     .bind(counted - expected)
     .bind(note.trim())
+    .bind(user)
     .execute(&mut *tx)
     .await?;
     let s = summary(&mut tx, id).await?;

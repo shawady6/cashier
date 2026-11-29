@@ -34,6 +34,7 @@ fn text(p: PathBuf) -> String {
 
 #[tauri::command]
 pub async fn app_folders(app: AppHandle, state: State<'_, AppState>) -> Result<AppFolders, AppError> {
+    crate::commands::guard(&state, "app_folders").await?;
     let docs = documents(&app);
     let d = docs.as_deref();
     Ok(AppFolders {
@@ -45,7 +46,8 @@ pub async fn app_folders(app: AppHandle, state: State<'_, AppState>) -> Result<A
 
 /// نافذة اختيار مجلد من ويندوز. المسار المختار يُتحقق منه عند الاستخدام في النسخ الاحتياطي.
 #[tauri::command]
-pub async fn pick_folder(app: AppHandle) -> Result<Option<String>, AppError> {
+pub async fn pick_folder(state: State<'_, AppState>, app: AppHandle) -> Result<Option<String>, AppError> {
+    crate::commands::guard(&state, "pick_folder").await?;
     tauri::async_runtime::spawn_blocking(move || {
         app.dialog().file().blocking_pick_folder().and_then(|p| p.into_path().ok()).map(text)
     })
@@ -56,6 +58,7 @@ pub async fn pick_folder(app: AppHandle) -> Result<Option<String>, AppError> {
 /// يفتح أحد مجلدات البرنامج المعروفة فقط في مستكشف ويندوز، وليس أي مسار.
 #[tauri::command]
 pub async fn open_app_folder(app: AppHandle, state: State<'_, AppState>, kind: String) -> Result<(), AppError> {
+    crate::commands::guard(&state, "open_app_folder").await?;
     let folder = AppFolder::parse(&kind).ok_or_else(|| AppError::Validation("مجلد غير معروف".into()))?;
     let path = files::ensure(documents(&app).as_deref(), &state.data_dir, folder)?;
     open_in_explorer(&path)
@@ -75,6 +78,7 @@ fn open_in_explorer(_path: &std::path::Path) -> Result<(), AppError> {
 /// يحفظ تقرير CSV (UTF-8 مع BOM ليفتح بالعربية في Excel) داخل مجلد Reports الثابت.
 #[tauri::command]
 pub async fn save_report_csv(app: AppHandle, state: State<'_, AppState>, kind: String, range: Range) -> Result<SavedFile, AppError> {
+    crate::commands::guard(&state, "save_report_csv").await?;
     let body = reports::csv::export_csv(&state.db, &kind, &range).await?;
     let dir = files::ensure(documents(&app).as_deref(), &state.data_dir, AppFolder::Reports)?;
     let base = format!("{}_{}_{}", kind, range.date_from.as_deref().unwrap_or("all"), range.date_to.as_deref().unwrap_or("all"));

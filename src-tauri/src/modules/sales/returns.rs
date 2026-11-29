@@ -40,8 +40,12 @@ fn share(total: i64, part: i64, whole: i64) -> i64 {
 }
 
 pub async fn create_return(pool: &SqlitePool, input: &ReturnInput) -> Result<ReturnResult, AppError> {
+    create_return_as(pool, input, None).await
+}
+
+pub async fn create_return_as(pool: &SqlitePool, input: &ReturnInput, user: Option<&str>) -> Result<ReturnResult, AppError> {
     let mut tx = pool.begin().await?;
-    match create_in_tx(&mut tx, input).await {
+    match create_in_tx(&mut tx, input, user).await {
         Ok(r) => {
             tx.commit().await?;
             tracing::info!("تم تسجيل المرتجع {} بمبلغ {} قرش", r.return_no, r.refund);
@@ -54,7 +58,7 @@ pub async fn create_return(pool: &SqlitePool, input: &ReturnInput) -> Result<Ret
     }
 }
 
-async fn create_in_tx(conn: &mut SqliteConnection, input: &ReturnInput) -> Result<ReturnResult, AppError> {
+async fn create_in_tx(conn: &mut SqliteConnection, input: &ReturnInput, user: Option<&str>) -> Result<ReturnResult, AppError> {
     if input.items.is_empty() {
         return bad("اختر بندًا واحدًا على الأقل للإرجاع");
     }
@@ -120,7 +124,7 @@ async fn create_in_tx(conn: &mut SqliteConnection, input: &ReturnInput) -> Resul
     let cash_refund = refund_total - credit;
 
     let return_no = next_number(conn, "return", "RET-").await?;
-    sqlx::query("INSERT INTO sales_returns (id, return_no, sale_id, refund_minor, refund_method, reason, credit_minor) VALUES (?1,?2,?3,?4,?5,?6,?7)")
+    sqlx::query("INSERT INTO sales_returns (id, return_no, sale_id, refund_minor, refund_method, reason, credit_minor, user_id) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)")
         .bind(&return_id)
         .bind(&return_no)
         .bind(&input.sale_id)
@@ -128,6 +132,7 @@ async fn create_in_tx(conn: &mut SqliteConnection, input: &ReturnInput) -> Resul
         .bind(&input.refund_method)
         .bind(input.reason.trim())
         .bind(credit)
+        .bind(user)
         .execute(&mut *conn)
         .await?;
 

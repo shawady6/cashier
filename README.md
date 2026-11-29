@@ -19,3 +19,6 @@ npm run tauri dev
 
 ## التوثيق
 `docs/ARCHITECTURE.md` و`docs/DATABASE.md` و`docs/FEATURES.md` و`docs/ROADMAP.md` و`docs/INSTALLATION.md`، وقواعد العمل لـ Claude Code في `CLAUDE.md`.
+
+## الأمان والمستخدمون
+الدخول بحساب لكل مستخدم وصلاحيات وسجل تدقيق: `docs/SECURITY.md`.

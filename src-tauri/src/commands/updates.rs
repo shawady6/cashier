@@ -27,6 +27,7 @@ async fn find_update(app: &AppHandle, state: &AppState) -> Result<Option<tauri_p
 
 #[tauri::command]
 pub async fn check_update(app: AppHandle, state: State<'_, AppState>) -> Result<UpdateInfo, AppError> {
+    crate::commands::guard(&state, "check_update").await?;
     let current_version = app.package_info().version.to_string();
     Ok(match find_update(&app, &state).await? {
         Some(u) => UpdateInfo {
@@ -43,6 +44,8 @@ pub async fn check_update(app: AppHandle, state: State<'_, AppState>) -> Result<
 /// نسخة احتياطية سليمة أولًا، ثم تنزيل وتثبيت التحديث الموقّع. فشل النسخة يوقف التحديث.
 #[tauri::command]
 pub async fn install_update(app: AppHandle, state: State<'_, AppState>) -> Result<(), AppError> {
+    let actor = crate::commands::guard_actor(&state, "install_update").await?;
+    crate::commands::audit_action(&state, &actor, "update_install_requested", "update", "").await;
     let update = find_update(&app, &state)
         .await?
         .ok_or_else(|| AppError::Validation("لا يوجد تحديث متاح".into()))?;

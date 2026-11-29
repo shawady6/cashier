@@ -1,5 +1,6 @@
 //! أوامر Tauri: طبقة رفيعة تستدعي وحدات المنطق.
 
+mod auth;
 mod backup;
 mod catalog;
 mod files;
@@ -9,6 +10,7 @@ mod inventory;
 mod reports;
 mod sales;
 mod updates;
+pub use auth::*;
 pub use backup::*;
 pub use catalog::*;
 pub use files::*;
@@ -26,7 +28,19 @@ use tauri::State;
 
 use crate::app_core::error::AppError;
 use crate::app_core::state::AppState;
+use crate::modules::auth::{now_secs, Actor};
 use crate::modules::settings::{self, BusinessProfile};
+
+/// فحص صلاحية الأمر حسب جدول السياسة في Rust (الأمر غير المسجّل يُرفض).
+/// يرجع المنفّذ، أو None للأوامر المفتوحة (شاشة الدخول).
+pub async fn guard(state: &AppState, cmd: &str) -> Result<Option<Actor>, AppError> {
+    state.auth.authorize(&state.db, cmd, now_secs()).await
+}
+
+/// مثل guard لكن للأوامر التي تحتاج المنفّذ بالضرورة.
+pub async fn guard_actor(state: &AppState, cmd: &str) -> Result<Actor, AppError> {
+    guard(state, cmd).await?.ok_or_else(|| AppError::Validation(crate::modules::auth::session::LOGIN_MSG.into()))
+}
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -46,6 +60,7 @@ pub struct DbHealth {
 
 #[tauri::command]
 pub async fn get_app_info(state: State<'_, AppState>) -> Result<AppInfo, AppError> {
+    crate::commands::guard(&state, "get_app_info").await?;
     Ok(AppInfo {
         app_version: env!("CARGO_PKG_VERSION").to_string(),
         data_dir: state.data_dir.display().to_string(),
@@ -54,6 +69,7 @@ pub async fn get_app_info(state: State<'_, AppState>) -> Result<AppInfo, AppErro
 
 #[tauri::command]
 pub async fn get_db_health(state: State<'_, AppState>) -> Result<DbHealth, AppError> {
+    crate::commands::guard(&state, "get_db_health").await?;
     let pool = &state.db;
     let sqlite_version: String = sqlx::query_scalar("SELECT sqlite_version()")
         .fetch_one(pool)
@@ -78,6 +94,7 @@ pub async fn get_db_health(state: State<'_, AppState>) -> Result<DbHealth, AppEr
 
 #[tauri::command]
 pub async fn get_settings(state: State<'_, AppState>) -> Result<HashMap<String, String>, AppError> {
+    crate::commands::guard(&state, "get_settings").await?;
     settings::get_all(&state.db).await
 }
 
@@ -87,12 +104,41 @@ pub async fn set_setting(
     key: String,
     value: String,
 ) -> Result<(), AppError> {
-    settings::set(&state.db, &key, &value).await
+    let actor = guard_actor(&state, "set_setting").await?;
+    let needed = crate::modules::auth::perms::setting_permission(&key);
+    if !actor.has(needed) {
+        return Err(AppError::Validation(crate::modules::auth::session::DENIED_MSG.into()));
+    }
+    if actor.via_pin && crate::modules::auth::perms::PIN_FORBIDDEN.contains(&needed) {
+        return Err(AppError::Validation("هذه العملية تحتاج الدخول بالباسورد وليس الـ PIN".into()));
+    }
+    let old = settings::get_all(&state.db).await?.get(&key).cloned().unwrap_or_default();
+    settings::set(&state.db, &key, &value).await?;
+    if key == "sec_idle_minutes" {
+        crate::modules::auth::apply_idle_setting(&state.db, &state.auth).await;
+    }
+    let secret_free = if key.starts_with("backup_external_dir") || key.starts_with("printer_name") { value.clone() } else { format!("{old} → {value}") };
+    crate::modules::auth::audit::log(
+        &state.db,
+        &crate::modules::auth::audit::Entry { user_id: Some(&actor.user_id), username: &actor.username, event: "setting_changed", entity: "setting", entity_id: &key, detail: &secret_free, ..Default::default() },
+    )
+    .await;
+    Ok(())
 }
 
 #[tauri::command]
 pub async fn list_business_profiles(
     state: State<'_, AppState>,
 ) -> Result<Vec<BusinessProfile>, AppError> {
+    crate::commands::guard(&state, "list_business_profiles").await?;
     settings::list_business_profiles(&state.db).await
+}
+
+/// سطر تدقيق سريع لعملية حساسة نفّذها `actor`.
+pub async fn audit_action(state: &AppState, actor: &Actor, event: &str, entity: &str, detail: &str) {
+    crate::modules::auth::audit::log(
+        &state.db,
+        &crate::modules::auth::audit::Entry { user_id: Some(&actor.user_id), username: &actor.username, event, entity, detail, ..Default::default() },
+    )
+    .await;
 }

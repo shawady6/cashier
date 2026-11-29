@@ -1,12 +1,17 @@
-import { Moon, Sun } from "lucide-react";
+import { Lock, LogOut, Moon, Sun } from "lucide-react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { navItems } from "../app/navigation";
+import { useAuthStore } from "../store/authStore";
 import { useSettingsStore } from "../store/settingsStore";
 
 export default function MainLayout() {
   const { pathname } = useLocation();
   const theme = useSettingsStore((s) => s.settings.theme ?? "light");
   const update = useSettingsStore((s) => s.update);
+  const session = useAuthStore((s) => s.session);
+  const lock = useAuthStore((s) => s.lock);
+  const logout = useAuthStore((s) => s.logout);
+  const allowed = navItems.filter((i) => !i.anyOf || i.anyOf.some((p) => session?.permissions.includes(p)));
   const current = navItems.find((i) => i.path === pathname);
 
   return (
@@ -16,7 +21,7 @@ export default function MainLayout() {
           نظام نقاط البيع
         </div>
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-4">
-          {navItems.map((item) => (
+          {allowed.map((item) => (
             <NavLink
               key={item.path}
               to={item.path}
@@ -38,6 +43,20 @@ export default function MainLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-3 dark:border-slate-700 dark:bg-slate-800">
           <h1 className="text-base font-semibold">{current?.label ?? "نظام نقاط البيع"}</h1>
+          <div className="flex items-center gap-2">
+          {session && (
+            <>
+              <span className="text-sm text-slate-600 dark:text-slate-300" data-testid="current-user">
+                {session.displayName} <span className="text-xs text-slate-400">({session.roleName})</span>
+              </span>
+              <button type="button" onClick={() => void lock()} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700" aria-label="قفل التطبيق" title="قفل التطبيق">
+                <Lock size={18} />
+              </button>
+              <button type="button" onClick={() => void logout()} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700" aria-label="تسجيل الخروج" title="تسجيل الخروج">
+                <LogOut size={18} />
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={() => void update("theme", theme === "dark" ? "light" : "dark")}
@@ -46,6 +65,7 @@ export default function MainLayout() {
           >
             {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
           </button>
+          </div>
         </header>
         <main className="flex-1 overflow-y-auto p-6">
           <Outlet />

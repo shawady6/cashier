@@ -502,6 +502,28 @@ export interface RasterInput { width: number; height: number; dataBase64: string
 export interface UpdateInfo { currentVersion: string; available: boolean; version: string | null; notes: string | null; date: string | null }
 export interface UpdateProgress { downloaded: number; total: number | null }
 
+export interface AuthStatus { hasUsers: boolean; pinEnabled: boolean; minPassword: number }
+export interface LoginName { username: string; displayName: string; hasPin: boolean }
+export interface SessionInfo {
+  userId: string; username: string; displayName: string; roleId: string; roleName: string;
+  permissions: string[]; maxDiscountBp: number; viaPin: boolean; mustChangePassword: boolean; locked: boolean; idleMinutes: number;
+}
+export interface OwnerSetup { userId: string; recoveryKey: string }
+export interface UserRecord {
+  id: string; username: string; displayName: string; roleId: string; roleName: string; isActive: boolean;
+  mustChangePassword: boolean; hasPin: boolean; lastLoginAt: string | null; createdAt: string;
+}
+export interface UserInput { id?: string | null; username: string; displayName: string; roleId: string; password?: string; mustChangePassword?: boolean }
+export interface RoleRecord { id: string; name: string; isSystem: boolean; maxDiscountBp: number; permissions: string[]; userCount: number }
+export interface RoleInput { id?: string | null; name: string; maxDiscountBp: number; permissions: string[] }
+export interface PermissionInfo { key: string; label: string }
+export interface OverrideInput { username: string; password: string }
+export interface AuditRow {
+  id: number; createdAt: string; userId: string | null; username: string; event: string; entity: string;
+  entityId: string; detail: string; approvedBy: string | null; success: boolean;
+}
+export interface AuditFilter { from?: string; to?: string; userId?: string; event?: string; onlyFailures?: boolean; limit?: number }
+
 /** كل الحسابات والتحقق في Rust. هذه الطبقة مجرد جسر للأوامر. */
 export const api = {
   getAppInfo: () => invoke<AppInfo>("get_app_info"),
@@ -533,12 +555,38 @@ export const api = {
   getProductImage: (id: string) => invoke<string | null>("get_product_image", { id }),
   searchSellables: (query: string) => invoke<Sellable[]>("search_sellables", { query }),
   priceCart: (cart: CartInput) => invoke<CartQuote>("price_cart", { cart }),
-  checkout: (cart: CartInput) => invoke<CheckoutResult>("checkout", { cart }),
+  checkout: (cart: CartInput, approval?: OverrideInput | null) => invoke<CheckoutResult>("checkout", { cart, approval: approval ?? null }),
   listSales: (filter: { query?: string; dateFrom?: string; dateTo?: string }) =>
     invoke<SaleListItem[]>("list_sales", { filter }),
   getSale: (id: string) => invoke<SaleDetail>("get_sale", { id }),
-  createSalesReturn: (input: ReturnInput) =>
-    invoke<{ returnId: string; returnNo: string; refund: number }>("create_sales_return", { input }),
+  createSalesReturn: (input: ReturnInput, approval?: OverrideInput | null) =>
+    invoke<{ returnId: string; returnNo: string; refund: number }>("create_sales_return", { input, approval: approval ?? null }),
+  authStatus: () => invoke<AuthStatus>("auth_status"),
+  authLoginNames: () => invoke<LoginName[]>("auth_login_names"),
+  authSetupOwner: (username: string, displayName: string, password: string) =>
+    invoke<OwnerSetup>("auth_setup_owner", { username, displayName, password }),
+  authLogin: (username: string, password: string) => invoke<SessionInfo>("auth_login", { username, password }),
+  authLoginPin: (username: string, pin: string) => invoke<SessionInfo>("auth_login_pin", { username, pin }),
+  authSession: () => invoke<SessionInfo | null>("auth_session"),
+  authLogout: () => invoke<void>("auth_logout"),
+  authLock: () => invoke<void>("auth_lock"),
+  authUnlock: (secret: string) => invoke<SessionInfo>("auth_unlock", { secret }),
+  authRecoverOwner: (username: string, recoveryKey: string, newPassword: string) =>
+    invoke<string>("auth_recover_owner", { username, recoveryKey, newPassword }),
+  authChangePassword: (oldPassword: string, newPassword: string) => invoke<void>("auth_change_password", { oldPassword, newPassword }),
+  authSetPin: (password: string, pin: string | null) => invoke<void>("auth_set_pin", { password, pin }),
+  authRotateRecovery: (password: string) => invoke<string>("auth_rotate_recovery", { password }),
+  listPermissions: () => invoke<PermissionInfo[]>("list_permissions"),
+  listUsers: () => invoke<UserRecord[]>("list_users"),
+  saveUser: (input: UserInput) => invoke<string>("save_user", { input }),
+  setUserActive: (id: string, active: boolean) => invoke<void>("set_user_active", { id, active }),
+  resetUserPassword: (id: string, newPassword: string, mustChange: boolean) =>
+    invoke<void>("reset_user_password", { id, newPassword, mustChange }),
+  clearUserPin: (id: string) => invoke<void>("clear_user_pin", { id }),
+  listRoles: () => invoke<RoleRecord[]>("list_roles"),
+  saveRole: (input: RoleInput) => invoke<string>("save_role", { input }),
+  deleteRole: (id: string) => invoke<void>("delete_role", { id }),
+  listAudit: (filter: AuditFilter) => invoke<AuditRow[]>("list_audit", { filter }),
   suspendSale: (label: string, payload: string) => invoke<string>("suspend_sale", { label, payload }),
   listSuspendedSales: () => invoke<SuspendedSale[]>("list_suspended_sales"),
   resumeSale: (id: string) => invoke<SuspendedSale>("resume_sale", { id }),

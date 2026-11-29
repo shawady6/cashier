@@ -83,3 +83,7 @@ SQLite في `%APPDATA%\com.shawady.pos\pos.db`، وليست في مجلد الت
 - `update_channel` (test|stable). نسخ ما قبل التحديث: `backups/pre-update-*` (آخر 5).
 - `backup_external_dir` فارغ = مجلد `Documents\POS System\Backups` الافتراضي.
 
+
+
+## migration 0008 (6.2)
+`roles`, `role_permissions`, `users`, `login_throttle`, `owner_recovery`, `audit_log` (إضافة فقط)، وأعمدة `sales.cashier_id`, `sales_returns.user_id`, `cash_sessions.opened_by/closed_by`. إعدادات `sec_*` جديدة. لا حذف لأي بيانات.

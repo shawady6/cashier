@@ -25,9 +25,17 @@ uuid = { version = "1", features = ["v4"] }
 base64 = "0.22"
 tauri-plugin-updater = "2"
 tauri-plugin-dialog = "2"
+argon2 = { version = "0.5", features = ["std", "password-hash", "rand"] }
+rand_core = { version = "0.6", features = ["getrandom"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt"] }
+
+# Argon2 بطيء جدًا في وضع التطوير والاختبار بدون تحسين
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3
 
 [profile.release]
 lto = true

@@ -36,6 +36,11 @@ pub const ALLOWED_KEYS: &[&str] = &[
     "scanner_max_gap_ms",
     "scanner_global",
     "update_channel",
+    "sec_idle_minutes",
+    "sec_max_attempts",
+    "sec_min_password",
+    "sec_pin_enabled",
+    "sec_manager_override",
 ];
 
 #[derive(Debug, Serialize, sqlx::FromRow)]
@@ -149,6 +154,29 @@ async fn validate(pool: &SqlitePool, key: &str, value: &str) -> Result<(), AppEr
             let ok = value.parse::<i64>().map(|v| (3..=365).contains(&v)).unwrap_or(false);
             if !ok {
                 return Err(bad("عدد النسخ المحتفظ بها بين 3 و 365"));
+            }
+        }
+        "sec_idle_minutes" => {
+            let ok = value.parse::<u32>().map(|v| v <= 240).unwrap_or(false);
+            if !ok {
+                return Err(bad("مدة القفل التلقائي من 0 (إيقاف) إلى 240 دقيقة"));
+            }
+        }
+        "sec_max_attempts" => {
+            let ok = value.parse::<u32>().map(|v| (3..=10).contains(&v)).unwrap_or(false);
+            if !ok {
+                return Err(bad("عدد المحاولات من 3 إلى 10"));
+            }
+        }
+        "sec_min_password" => {
+            let ok = value.parse::<u32>().map(|v| (6..=32).contains(&v)).unwrap_or(false);
+            if !ok {
+                return Err(bad("أقل طول للباسورد من 6 إلى 32"));
+            }
+        }
+        "sec_pin_enabled" | "sec_manager_override" => {
+            if !["0", "1"].contains(&value) {
+                return Err(bad("القيمة يجب أن تكون 0 أو 1"));
             }
         }
         "update_channel" => {
