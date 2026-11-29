@@ -48,7 +48,7 @@ export default function CustomersPage() {
       </div>
       <div className={`${cardClass} overflow-x-auto`}>
         <table className="w-full text-sm">
-          <thead className="text-slate-500">
+          <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40">
             <tr><th className="p-3 text-start">الاسم</th><th className="p-3 text-start">الهاتف</th><th className="p-3 text-start">الحد الائتماني</th><th className="p-3 text-start">المستحق</th><th /></tr>
           </thead>
           <tbody>
@@ -56,7 +56,7 @@ export default function CustomersPage() {
             {rows.map((c) => (
               <tr key={c.id} className="border-t border-slate-100 dark:border-slate-700">
                 <td className="p-3">{c.nameAr}{c.isActive ? "" : " (موقوف)"}</td>
-                <td className="p-3" dir="ltr">{c.phone}</td>
+                <td className="p-3 text-end" dir="ltr">{c.phone}</td>
                 <td className="p-3">{c.creditLimitMinor > 0 ? formatMoney(c.creditLimitMinor) : "بلا حد"}</td>
                 <td className={`p-3 font-semibold ${c.balanceMinor > 0 ? "text-red-600" : ""}`}>{formatMoney(c.balanceMinor)}</td>
                 <td className="p-3 text-end whitespace-nowrap">
@@ -102,12 +102,12 @@ export default function CustomersPage() {
       {stmt && (
         <Modal title={`كشف حساب ${stmt.customer.nameAr}`} onClose={() => setStmt(null)} wide>
           <table className="w-full text-sm">
-            <thead className="text-slate-500"><tr><th className="p-2 text-start">التاريخ</th><th className="p-2 text-start">البيان</th><th className="p-2 text-start">مدين</th><th className="p-2 text-start">دائن</th><th className="p-2 text-start">الرصيد</th></tr></thead>
+            <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40"><tr><th className="p-2 text-start">التاريخ</th><th className="p-2 text-start">البيان</th><th className="p-2 text-start">مدين</th><th className="p-2 text-start">دائن</th><th className="p-2 text-start">الرصيد</th></tr></thead>
             <tbody>
               {stmt.rows.length === 0 && <tr><td colSpan={5} className="p-4 text-center text-slate-400">لا توجد حركات.</td></tr>}
               {stmt.rows.map((r, i) => (
                 <tr key={i} className="border-t border-slate-100 dark:border-slate-700">
-                  <td className="p-2" dir="ltr">{r.date.slice(0, 16).replace("T", " ")}</td>
+                  <td className="p-2 text-end" dir="ltr">{r.date.slice(0, 16).replace("T", " ")}</td>
                   <td className="p-2">{kindLabel[r.kind]} <span dir="ltr" className="text-slate-400">{r.refNo}</span></td>
                   <td className="p-2">{r.debitMinor ? formatMoney(r.debitMinor) : ""}</td>
                   <td className="p-2">{r.creditMinor ? formatMoney(r.creditMinor) : ""}</td>

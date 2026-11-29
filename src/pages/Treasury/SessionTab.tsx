@@ -99,12 +99,12 @@ export default function SessionTab() {
       {history.length > 0 && (
         <div className={`${cardClass} overflow-x-auto`}>
           <table className="w-full text-sm">
-            <thead className="text-slate-500"><tr><th className="p-3 text-start">الفتح</th><th className="p-3 text-start">الإغلاق</th><th className="p-3 text-start">المتوقع</th><th className="p-3 text-start">المعدود</th><th className="p-3 text-start">الفرق</th></tr></thead>
+            <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40"><tr><th className="p-3 text-start">الفتح</th><th className="p-3 text-start">الإغلاق</th><th className="p-3 text-start">المتوقع</th><th className="p-3 text-start">المعدود</th><th className="p-3 text-start">الفرق</th></tr></thead>
             <tbody>
               {history.map((s) => (
                 <tr key={s.id} className="border-t border-slate-100 dark:border-slate-700">
-                  <td className="p-3" dir="ltr">{s.openedAt.slice(0, 16).replace("T", " ")}</td>
-                  <td className="p-3" dir="ltr">{s.closedAt?.slice(0, 16).replace("T", " ")}</td>
+                  <td className="p-3 text-end" dir="ltr">{s.openedAt.slice(0, 16).replace("T", " ")}</td>
+                  <td className="p-3 text-end" dir="ltr">{s.closedAt?.slice(0, 16).replace("T", " ")}</td>
                   <td className="p-3">{formatMoney(s.expectedCashMinor)}</td>
                   <td className="p-3">{formatMoney(s.countedCashMinor ?? 0)}</td>
                   <td className={`p-3 font-semibold ${s.differenceMinor ? "text-red-600" : ""}`}>{formatMoney(s.differenceMinor ?? 0)}</td>

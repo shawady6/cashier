@@ -69,7 +69,7 @@ export default function LookupTab({ kind }: { kind: LookupKind }) {
             {items.map((i) => (
               <tr key={i.id} className="border-t border-slate-100 dark:border-slate-700">
                 <td className="px-4 py-2 font-medium">{i.nameAr}</td>
-                <td className="px-4 py-2" dir="ltr">{i.nameEn}</td>
+                <td className="px-4 py-2 text-end" dir="ltr">{i.nameEn}</td>
                 <td className="px-4 py-2">{i.productCount.toLocaleString("ar-EG")}</td>
                 <td className="px-4 py-2">
                   <span className={i.isActive ? "text-teal-700" : "text-slate-400"}>{i.isActive ? "نشط" : "غير نشط"}</span>

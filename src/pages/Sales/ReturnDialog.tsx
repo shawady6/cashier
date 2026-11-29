@@ -41,7 +41,7 @@ export default function ReturnDialog({ sale, onDone, onClose }: { sale: SaleDeta
       <div className="space-y-4">
         {error && <Alert kind="error">{error}</Alert>}
         <table className="w-full text-sm">
-          <thead className="text-slate-500"><tr>
+          <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40"><tr>
             <th className="py-2 text-start">البند</th><th className="text-start">المباع</th><th className="text-start">سبق إرجاعه</th><th className="text-start">كمية المرتجع</th>
           </tr></thead>
           <tbody>

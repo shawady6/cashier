@@ -52,12 +52,12 @@ export default function ExpensesTab() {
       </div>
       <div className={`${cardClass} overflow-x-auto`}>
         <table className="w-full text-sm">
-          <thead className="text-slate-500"><tr><th className="p-3 text-start">التاريخ</th><th className="p-3 text-start">التصنيف</th><th className="p-3 text-start">البيان</th><th className="p-3 text-start">الدفع</th><th className="p-3 text-start">المبلغ</th><th /></tr></thead>
+          <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40"><tr><th className="p-3 text-start">التاريخ</th><th className="p-3 text-start">التصنيف</th><th className="p-3 text-start">البيان</th><th className="p-3 text-start">الدفع</th><th className="p-3 text-start">المبلغ</th><th /></tr></thead>
           <tbody>
             {(report?.rows ?? []).length === 0 && <tr><td colSpan={6} className="p-6 text-center text-slate-400">لا توجد مصروفات.</td></tr>}
             {(report?.rows ?? []).map((r) => (
               <tr key={r.id} className={`border-t border-slate-100 dark:border-slate-700 ${r.voidedAt ? "text-slate-400 line-through" : ""}`}>
-                <td className="p-3" dir="ltr">{r.createdAt.slice(0, 16).replace("T", " ")}</td>
+                <td className="p-3 text-end" dir="ltr">{r.createdAt.slice(0, 16).replace("T", " ")}</td>
                 <td className="p-3">{r.categoryName}</td>
                 <td className="p-3">{r.description}{r.voidReason ? ` (ملغي: ${r.voidReason})` : ""}</td>
                 <td className="p-3">{r.method === "cash" ? "نقدي" : "كارت"}</td>

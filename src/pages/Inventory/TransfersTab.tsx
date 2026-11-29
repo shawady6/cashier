@@ -55,7 +55,7 @@ export default function TransfersTab() {
       </button>
       <div className={`${cardClass} overflow-x-auto`}>
         <table className="w-full text-sm">
-          <thead className="text-slate-500">
+          <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40">
             <tr>
               <th className="p-3 text-start">الرقم</th><th className="p-3 text-start">من</th><th className="p-3 text-start">إلى</th>
               <th className="p-3 text-start">الأصناف</th><th className="p-3 text-start">القيمة</th><th className="p-3 text-start">التاريخ</th>
@@ -65,9 +65,9 @@ export default function TransfersTab() {
             {rows.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-slate-400">لا توجد تحويلات.</td></tr>}
             {rows.map((t) => (
               <tr key={t.id} className="border-t border-slate-100 dark:border-slate-700">
-                <td className="p-3" dir="ltr">{t.transferNo}</td><td className="p-3">{t.fromName}</td><td className="p-3">{t.toName}</td>
+                <td className="p-3 text-end" dir="ltr">{t.transferNo}</td><td className="p-3">{t.fromName}</td><td className="p-3">{t.toName}</td>
                 <td className="p-3">{t.itemCount}</td><td className="p-3">{formatMoney(t.valueMinor)}</td>
-                <td className="p-3" dir="ltr">{t.createdAt.slice(0, 16).replace("T", " ")}</td>
+                <td className="p-3 text-end" dir="ltr">{t.createdAt.slice(0, 16).replace("T", " ")}</td>
               </tr>
             ))}
           </tbody>

@@ -94,7 +94,7 @@ const SearchBox = forwardRef<SearchBoxHandle, { onPick: (s: Sellable) => void; o
               >
                 <div>
                   <div className="font-medium">{s.nameAr}{s.variantName ? ` - ${s.variantName}` : ""}</div>
-                  <div className="text-xs text-slate-500" dir="ltr">{[s.sku, s.barcode].filter(Boolean).join(" · ")}</div>
+                  <div className="text-xs text-slate-500 text-end" dir="ltr">{[s.sku, s.barcode].filter(Boolean).join(" · ")}</div>
                 </div>
                 <div className="text-end">
                   <div className="font-semibold">{formatMoney(s.salePrice)}</div>

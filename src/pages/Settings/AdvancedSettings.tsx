@@ -257,7 +257,7 @@ function ScannerPanel() {
       </label>
       {sample && verdict && (
         <div className="space-y-2 rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-900">
-          <div dir="ltr" className="font-mono text-base">{sample.code}</div>
+          <div dir="ltr" className="font-mono text-base text-end">{sample.code}</div>
           <div>الطول: {sample.length} · متوسط الفاصل: {sample.avgGap} مللي ث · أبطأ فاصل: {sample.maxGap} مللي ث</div>
           <div className={verdict.ok ? "font-semibold text-teal-700" : "font-semibold text-amber-700"}>{verdict.text}</div>
           {sample.maxGap > cfg.maxGapMs && (
@@ -355,7 +355,7 @@ function UpdatesPanel() {
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="text-sm">
           <div className="text-xs text-slate-500 dark:text-slate-400">الإصدار الحالي</div>
-          <div className="font-medium" dir="ltr">{version || "…"}</div>
+          <div className="font-medium text-end" dir="ltr">{version || "…"}</div>
         </div>
         <label className="block text-sm">
           قناة التحديث

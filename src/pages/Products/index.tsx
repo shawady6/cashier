@@ -137,13 +137,13 @@ export default function ProductsPage() {
               <tr key={p.id} className={`border-t border-slate-100 dark:border-slate-700 ${p.archived ? "opacity-60" : ""}`}>
                 <td className="px-4 py-2">
                   <div className="font-medium">{p.nameAr}</div>
-                  <div className="text-xs text-slate-500" dir="ltr">
+                  <div className="text-xs text-slate-500 text-end" dir="ltr">
                     {[p.nameEn, p.sku].filter(Boolean).join(" · ")}
                     {p.variantCount > 0 && ` · ${p.variantCount} متغير`}
                   </div>
                 </td>
                 <td className="px-4 py-2">{[p.categoryName, p.brandName].filter(Boolean).join(" / ") || "—"}</td>
-                <td className="px-4 py-2" dir="ltr">{p.firstBarcode ?? "—"}</td>
+                <td className="px-4 py-2 text-end" dir="ltr">{p.firstBarcode ?? "—"}</td>
                 <td className="px-4 py-2">{p.baseUnitName}</td>
                 <td className="px-4 py-2">{formatMoney(p.purchasePrice)}</td>
                 <td className="px-4 py-2 font-semibold">{formatMoney(p.salePrice)}</td>

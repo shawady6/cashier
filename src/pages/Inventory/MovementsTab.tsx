@@ -33,7 +33,7 @@ export default function MovementsTab() {
       </select>
       <div className={`${cardClass} overflow-x-auto`}>
         <table className="w-full text-sm">
-          <thead className="text-slate-500">
+          <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40">
             <tr>
               <th className="p-3 text-start">التاريخ</th>
               <th className="p-3 text-start">النوع</th>
@@ -48,12 +48,12 @@ export default function MovementsTab() {
             {rows.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-slate-400">لا توجد حركات.</td></tr>}
             {rows.map((m) => (
               <tr key={m.id} className="border-t border-slate-100 dark:border-slate-700">
-                <td className="p-3 whitespace-nowrap" dir="ltr">{m.createdAt.slice(0, 16).replace("T", " ")}</td>
+                <td className="p-3 whitespace-nowrap text-end" dir="ltr">{m.createdAt.slice(0, 16).replace("T", " ")}</td>
                 <td className="p-3">{movementLabels[m.movementType] ?? m.movementType}</td>
                 <td className="p-3">{m.nameAr}{m.variantName ? ` — ${m.variantName}` : ""}</td>
                 <td className="p-3">{m.warehouseName}</td>
-                <td className="p-3" dir="ltr">{m.qtyDeltaMilli > 0 ? "+" : ""}{formatQty(m.qtyDeltaMilli)}</td>
-                <td className="p-3" dir="ltr">{formatMoney(m.valueDeltaMinor)}</td>
+                <td className="p-3 text-end" dir="ltr">{m.qtyDeltaMilli > 0 ? "+" : ""}{formatQty(m.qtyDeltaMilli)}</td>
+                <td className="p-3 text-end" dir="ltr">{formatMoney(m.valueDeltaMinor)}</td>
                 <td className="p-3 text-slate-500">{m.note}</td>
               </tr>
             ))}

@@ -157,7 +157,7 @@ export default function BackupSection() {
       <div className="space-y-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
         <div className="text-sm">
           <div className="text-xs text-slate-500 dark:text-slate-400">مكان النسخة الإضافية</div>
-          <div dir="ltr" className="break-all text-start font-medium">{settings.backup_external_dir || folders?.backups || "—"}</div>
+          <div dir="ltr" className="break-all text-end font-medium">{settings.backup_external_dir || folders?.backups || "—"}</div>
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" className={btnPrimary} disabled={busy} onClick={() => void chooseFolder()}>

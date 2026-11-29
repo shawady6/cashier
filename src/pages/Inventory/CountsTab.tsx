@@ -67,16 +67,16 @@ export default function CountsTab() {
       <button className={btnPrimary} onClick={() => { setMsg(null); setNewWh(wh[0]?.id ?? ""); }}><Plus size={16} /> جرد جديد</button>
       <div className={`${cardClass} overflow-x-auto`}>
         <table className="w-full text-sm">
-          <thead className="text-slate-500">
+          <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40">
             <tr><th className="p-3 text-start">الرقم</th><th className="p-3 text-start">المخزن</th><th className="p-3 text-start">الحالة</th><th className="p-3 text-start">الأصناف</th><th className="p-3 text-start">التاريخ</th><th /></tr>
           </thead>
           <tbody>
             {rows.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-slate-400">لا توجد عمليات جرد.</td></tr>}
             {rows.map((c) => (
               <tr key={c.id} className="border-t border-slate-100 dark:border-slate-700">
-                <td className="p-3" dir="ltr">{c.countNo}</td><td className="p-3">{c.warehouseName}</td>
+                <td className="p-3 text-end" dir="ltr">{c.countNo}</td><td className="p-3">{c.warehouseName}</td>
                 <td className="p-3">{statusLabel[c.status] ?? c.status}</td><td className="p-3">{c.itemCount}</td>
-                <td className="p-3" dir="ltr">{c.createdAt.slice(0, 16).replace("T", " ")}</td>
+                <td className="p-3 text-end" dir="ltr">{c.createdAt.slice(0, 16).replace("T", " ")}</td>
                 <td className="p-3 text-end"><button className={btnGhost} onClick={() => openCount(c.id)}>{c.status === "open" ? "متابعة" : "عرض"}</button></td>
               </tr>
             ))}
@@ -105,7 +105,7 @@ export default function CountsTab() {
             {error && <Alert kind="error">{error}</Alert>}
             <div className="max-h-[55vh] overflow-y-auto">
               <table className="w-full text-sm">
-                <thead className="text-slate-500"><tr><th className="p-2 text-start">الصنف</th><th className="p-2 text-start">رصيد النظام</th><th className="p-2 text-start">المعدود</th><th className="p-2 text-start">الفرق</th></tr></thead>
+                <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40"><tr><th className="p-2 text-start">الصنف</th><th className="p-2 text-start">رصيد النظام</th><th className="p-2 text-start">المعدود</th><th className="p-2 text-start">الفرق</th></tr></thead>
                 <tbody>
                   {detail.items.map((i) => {
                     const v = vals[i.id] ?? "";
@@ -117,7 +117,7 @@ export default function CountsTab() {
                         <td className="p-2 w-32">
                           <input className={inputClass} dir="ltr" inputMode="decimal" disabled={!editable} value={v} onChange={(e) => setVals((s) => ({ ...s, [i.id]: e.target.value }))} />
                         </td>
-                        <td className="p-2" dir="ltr">{counted == null ? "" : formatQty(counted - i.systemQtyMilli)}</td>
+                        <td className="p-2 text-end" dir="ltr">{counted == null ? "" : formatQty(counted - i.systemQtyMilli)}</td>
                       </tr>
                     );
                   })}

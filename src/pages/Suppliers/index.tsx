@@ -43,7 +43,7 @@ export default function SuppliersPage() {
       </div>
       <div className={`${cardClass} overflow-x-auto`}>
         <table className="w-full text-sm">
-          <thead className="text-slate-500">
+          <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40">
             <tr>
               <th className="p-3 text-start">الاسم</th>
               <th className="p-3 text-start">الهاتف</th>
@@ -59,7 +59,7 @@ export default function SuppliersPage() {
             {rows.map((s) => (
               <tr key={s.id} className="border-t border-slate-100 dark:border-slate-700">
                 <td className="p-3">{s.nameAr}</td>
-                <td className="p-3" dir="ltr">{s.phone}</td>
+                <td className="p-3 text-end" dir="ltr">{s.phone}</td>
                 <td className="p-3">{formatMoney(s.balanceMinor)}</td>
                 <td className="p-3">{s.isActive ? "نشط" : "موقوف"}</td>
                 <td className="p-3 text-end">

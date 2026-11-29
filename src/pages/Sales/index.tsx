@@ -64,7 +64,7 @@ export default function SalesPage() {
             {rows.length === 0 && <tr><td colSpan={8} className="px-4 py-10 text-center text-slate-500">لا توجد فواتير</td></tr>}
             {rows.map((r) => (
               <tr key={r.id} className="border-t border-slate-100 dark:border-slate-700">
-                <td className="px-4 py-2 font-medium" dir="ltr">{r.invoiceNo}</td>
+                <td className="px-4 py-2 text-end font-medium" dir="ltr">{r.invoiceNo}</td>
                 <td className="px-4 py-2">{new Date(r.createdAt).toLocaleString("ar-EG")}</td>
                 <td className="px-4 py-2">{r.itemCount.toLocaleString("ar-EG")}</td>
                 <td className="px-4 py-2 font-semibold">{formatMoney(r.totalMinor)}</td>
@@ -83,7 +83,7 @@ export default function SalesPage() {
           <div className="space-y-4 text-sm">
             <div className="text-slate-500">{new Date(detail.createdAt).toLocaleString("ar-EG")}</div>
             <table className="w-full">
-              <thead className="text-slate-500"><tr>
+              <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40"><tr>
                 <th className="py-1 text-start">البند</th><th className="text-start">الكمية</th><th className="text-start">السعر</th>
                 <th className="text-start">الخصم</th><th className="text-start">الإجمالي</th><th className="text-start">مرتجع</th>
               </tr></thead>

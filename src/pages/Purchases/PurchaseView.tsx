@@ -50,7 +50,7 @@ export default function PurchaseView({ id, onClose, startConfirm = false }: { id
           <div>فاتورة المورد: <b>{d.header.supplierInvoiceNo || "—"}</b></div>
         </div>
         <table className="w-full text-sm">
-          <thead className="text-slate-500"><tr><th className="p-2 text-start">الصنف</th><th className="p-2 text-start">الكمية</th><th className="p-2 text-start">التكلفة</th><th className="p-2 text-start">الإجمالي</th><th className="p-2 text-start">مرتجع</th>{showReturn && <th className="p-2 text-start">كمية المرتجع</th>}</tr></thead>
+          <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40"><tr><th className="p-2 text-start">الصنف</th><th className="p-2 text-start">الكمية</th><th className="p-2 text-start">التكلفة</th><th className="p-2 text-start">الإجمالي</th><th className="p-2 text-start">مرتجع</th>{showReturn && <th className="p-2 text-start">كمية المرتجع</th>}</tr></thead>
           <tbody>
             {d.items.map((i) => (
               <tr key={i.id} className="border-t border-slate-100 dark:border-slate-700">

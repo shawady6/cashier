@@ -61,7 +61,7 @@ export default function UnitsTab() {
             {units.map((u) => (
               <tr key={u.id} className="border-t border-slate-100 dark:border-slate-700">
                 <td className="px-4 py-2 font-medium">{u.nameAr}</td>
-                <td className="px-4 py-2" dir="ltr">{u.nameEn}</td>
+                <td className="px-4 py-2 text-end" dir="ltr">{u.nameEn}</td>
                 <td className="px-4 py-2">{u.allowsDecimal ? "نعم" : "لا"}</td>
                 <td className="px-4 py-2 text-slate-500">{u.isSystem ? "أساسية" : "مضافة"}</td>
               </tr>

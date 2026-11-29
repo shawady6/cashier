@@ -313,7 +313,7 @@ export default function ReportsPage() {
               <tbody>
                 {rows.length === 0 && <Empty cols={3} />}
                 {rows.map((r) => (
-                  <tr key={r.id} className="border-t border-slate-100 dark:border-slate-700"><td className={td}>{r.nameAr}</td><td className={td} dir="ltr">{r.phone || "—"}</td><td className={`${td} font-semibold`}>{formatMoney(r.amountMinor)}</td></tr>
+                  <tr key={r.id} className="border-t border-slate-100 dark:border-slate-700"><td className={td}>{r.nameAr}</td><td className={`${td} text-end`} dir="ltr">{r.phone || "—"}</td><td className={`${td} font-semibold`}>{formatMoney(r.amountMinor)}</td></tr>
                 ))}
               </tbody>
             </Table>

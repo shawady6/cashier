@@ -45,7 +45,7 @@ export default function PurchasesPage() {
       </div>
       <div className={`${cardClass} overflow-x-auto`}>
         <table className="w-full text-sm">
-          <thead className="text-slate-500">
+          <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40">
             <tr>
               <th className="p-3 text-start">الرقم</th><th className="p-3 text-start">المورد</th><th className="p-3 text-start">فاتورة المورد</th>
               <th className="p-3 text-start">الحالة</th><th className="p-3 text-start">الإجمالي</th><th className="p-3 text-start">المدفوع</th><th className="p-3 text-start">المرتجع</th><th />
@@ -55,7 +55,7 @@ export default function PurchasesPage() {
             {rows.length === 0 && <tr><td colSpan={8} className="p-6 text-center text-slate-400">لا توجد فواتير شراء.</td></tr>}
             {rows.map((p) => (
               <tr key={p.id} className="border-t border-slate-100 dark:border-slate-700">
-                <td className="p-3" dir="ltr">{p.purchaseNo}</td><td className="p-3">{p.supplierName}</td><td className="p-3">{p.supplierInvoiceNo}</td>
+                <td className="p-3 text-end" dir="ltr">{p.purchaseNo}</td><td className="p-3">{p.supplierName}</td><td className="p-3">{p.supplierInvoiceNo}</td>
                 <td className="p-3">
                   {p.status === "draft"
                     ? <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">مسودة — لم تُضف للمخزن</span>

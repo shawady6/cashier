@@ -36,7 +36,7 @@ export default function WarehousesTab() {
       </button>
       <div className={`${cardClass} overflow-x-auto`}>
         <table className="w-full text-sm">
-          <thead className="text-slate-500">
+          <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40">
             <tr><th className="p-3 text-start">المخزن</th><th className="p-3 text-start">قيمة المخزون</th><th className="p-3 text-start">الحالة</th><th /></tr>
           </thead>
           <tbody>
