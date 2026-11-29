@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
+import RowMenu, { MenuItem } from "../../components/RowMenu";
 import { btnGhost, btnPrimary, inputClass } from "../../components/ui";
 import { api, type PermissionInfo, type RoleRecord, type UserRecord } from "../../services/api";
 import { useSettingsStore } from "../../store/settingsStore";
@@ -81,32 +82,28 @@ export default function UsersSection() {
                 <th className="text-start">الدور</th>
                 <th className="text-start">آخر دخول</th>
                 <th className="text-start">الحالة</th>
-                <th className="w-40" />
+                <th className="w-10" />
               </tr>
             </thead>
             <tbody>
               {users.map((u) => (
-                <tr key={u.id} className="border-t border-slate-100 align-top dark:border-slate-700">
+                <tr key={u.id} className="border-t border-slate-100 dark:border-slate-700">
                   <td className="py-2">{u.displayName}{u.id === me?.userId ? " (أنت)" : ""}</td>
                   <td dir="ltr" className="text-start">{u.username}</td>
                   <td>{u.roleName}</td>
                   <td className="text-xs text-slate-500">{u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString("ar-EG") : "—"}</td>
                   <td>{u.isActive ? <span className="text-teal-700">نشط</span> : <span className="text-slate-400">معطّل</span>}{u.hasPin ? " · PIN" : ""}</td>
                   <td className="py-2 text-end">
-                    <div className="inline-flex flex-col items-stretch gap-1">
-                      <button className="rounded-md px-2 py-1 text-start text-teal-700 hover:bg-teal-50 dark:hover:bg-teal-900/30" onClick={() => setEditUser({ ...u })}>تعديل البيانات</button>
-                      <button className="rounded-md px-2 py-1 text-start text-teal-700 hover:bg-teal-50 dark:hover:bg-teal-900/30" onClick={() => setResetFor(u)}>إعادة تعيين الباسورد</button>
-                      {u.hasPin && (
-                        <button className="rounded-md px-2 py-1 text-start text-teal-700 hover:bg-teal-50 dark:hover:bg-teal-900/30" onClick={() => void run(() => api.clearUserPin(u.id), "تم حذف الـ PIN")}>
-                          حذف الـ PIN
-                        </button>
-                      )}
+                    <RowMenu>
+                      <MenuItem onClick={() => setEditUser({ ...u })}>تعديل البيانات</MenuItem>
+                      <MenuItem onClick={() => setResetFor(u)}>إعادة تعيين الباسورد</MenuItem>
+                      {u.hasPin && <MenuItem onClick={() => void run(() => api.clearUserPin(u.id), "تم حذف الـ PIN")}>حذف الـ PIN</MenuItem>}
                       {u.id !== me?.userId && (
-                        <button className="rounded-md px-2 py-1 text-start text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30" onClick={() => void run(() => api.setUserActive(u.id, !u.isActive), u.isActive ? "تم التعطيل" : "تم التفعيل")}>
+                        <MenuItem danger onClick={() => void run(() => api.setUserActive(u.id, !u.isActive), u.isActive ? "تم التعطيل" : "تم التفعيل")}>
                           {u.isActive ? "تعطيل الحساب" : "تفعيل الحساب"}
-                        </button>
+                        </MenuItem>
                       )}
-                    </div>
+                    </RowMenu>
                   </td>
                 </tr>
               ))}
