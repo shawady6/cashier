@@ -44,7 +44,8 @@ pub async fn check_update(app: AppHandle, state: State<'_, AppState>) -> Result<
 /// نسخة احتياطية سليمة أولًا، ثم تنزيل وتثبيت التحديث الموقّع. فشل النسخة يوقف التحديث.
 #[tauri::command]
 pub async fn install_update(app: AppHandle, state: State<'_, AppState>) -> Result<(), AppError> {
-    crate::commands::guard(&state, "install_update").await?;
+    let actor = crate::commands::guard_actor(&state, "install_update").await?;
+    crate::commands::audit_action(&state, &actor, "update_install_requested", "update", "").await;
     let update = find_update(&app, &state)
         .await?
         .ok_or_else(|| AppError::Validation("لا يوجد تحديث متاح".into()))?;

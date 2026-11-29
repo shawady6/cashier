@@ -4,7 +4,8 @@ import Modal from "../../components/Modal";
 import { btnGhost, btnPrimary, inputClass } from "../../components/ui";
 import { formatQty } from "../../lib/format";
 import { milliToQty } from "../../lib/qty";
-import { api, type SaleDetail } from "../../services/api";
+import ApprovalDialog from "../../components/ApprovalDialog";
+import { api, type OverrideInput, type SaleDetail } from "../../services/api";
 
 /** المرتجع يُنشئ سجلات عكسية جديدة ولا يعدّل الفاتورة. المبلغ المسترد يحسبه Rust. */
 export default function ReturnDialog({ sale, onDone, onClose }: { sale: SaleDetail; onDone: (refund: number, no: string) => void; onClose: () => void }) {
@@ -13,22 +14,29 @@ export default function ReturnDialog({ sale, onDone, onClose }: { sale: SaleDeta
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [needApproval, setNeedApproval] = useState<string | null>(null);
 
-  async function submit() {
+  async function submit(approval?: OverrideInput) {
     const items = Object.entries(qtys).filter(([, q]) => q.trim() !== "" && q.trim() !== "0").map(([saleItemId, qty]) => ({ saleItemId, qty }));
     if (items.length === 0) return setError("حدّد كمية بند واحد على الأقل");
     setBusy(true);
     setError(null);
     try {
-      const r = await api.createSalesReturn({ saleId: sale.id, items, reason, refundMethod: method });
+      const r = await api.createSalesReturn({ saleId: sale.id, items, reason, refundMethod: method }, approval);
       onDone(r.refund, r.returnNo);
     } catch (e) {
-      setError(String(e));
+      const m = String(e);
+      if (!approval && m.includes("موافقة مدير")) setNeedApproval(m);
+      else {
+        setNeedApproval(null);
+        setError(m);
+      }
       setBusy(false);
     }
   }
 
   return (
+    <>
     <Modal wide title={`مرتجع على الفاتورة ${sale.invoiceNo}`} onClose={onClose}>
       <div className="space-y-4">
         {error && <Alert kind="error">{error}</Alert>}
@@ -70,9 +78,11 @@ export default function ReturnDialog({ sale, onDone, onClose }: { sale: SaleDeta
         </div>
         <div className="flex justify-end gap-2">
           <button className={btnGhost} onClick={onClose} disabled={busy}>إلغاء</button>
-          <button className={btnPrimary} onClick={submit} disabled={busy}>تأكيد المرتجع</button>
+          <button className={btnPrimary} onClick={() => void submit()} disabled={busy}>تأكيد المرتجع</button>
         </div>
       </div>
     </Modal>
+    {needApproval && <ApprovalDialog message={needApproval} onClose={() => setNeedApproval(null)} onApprove={(a) => submit(a)} />}
+    </>
   );
 }

@@ -23,9 +23,11 @@ pub async fn list_backups(app: AppHandle, state: State<'_, AppState>) -> Result<
 
 #[tauri::command]
 pub async fn create_backup(app: AppHandle, state: State<'_, AppState>) -> Result<BackupResult, AppError> {
-    crate::commands::guard(&state, "create_backup").await?;
+    let actor = crate::commands::guard_actor(&state, "create_backup").await?;
     let ext = ext_dir(&app, &state).await;
-    backup::create_backup(&state.db, &state.data_dir, "manual", &ext).await
+    let r = backup::create_backup(&state.db, &state.data_dir, "manual", &ext).await?;
+    crate::commands::audit_action(&state, &actor, "backup_created", "backup", &r.backup.file_name).await;
+    Ok(r)
 }
 
 #[tauri::command]
@@ -37,15 +39,18 @@ pub async fn check_backup(app: AppHandle, state: State<'_, AppState>, location: 
 
 #[tauri::command]
 pub async fn delete_backup(app: AppHandle, state: State<'_, AppState>, location: Location, file_name: String) -> Result<(), AppError> {
-    crate::commands::guard(&state, "delete_backup").await?;
+    let actor = crate::commands::guard_actor(&state, "delete_backup").await?;
     let ext = ext_dir(&app, &state).await;
-    backup::delete_backup(&state.data_dir, &ext, location, &file_name)
+    backup::delete_backup(&state.data_dir, &ext, location, &file_name)?;
+    crate::commands::audit_action(&state, &actor, "backup_deleted", "backup", &file_name).await;
+    Ok(())
 }
 
 /// يجهّز الاستعادة ثم يعيد تشغيل البرنامج؛ الاستبدال الفعلي يتم عند التشغيل قبل فتح القاعدة.
 #[tauri::command]
 pub async fn restore_backup(app: AppHandle, state: State<'_, AppState>, location: Location, file_name: String) -> Result<BackupInfo, AppError> {
-    crate::commands::guard(&state, "restore_backup").await?;
+    let actor = crate::commands::guard_actor(&state, "restore_backup").await?;
+    crate::commands::audit_action(&state, &actor, "backup_restore_requested", "backup", &file_name).await;
     let ext = ext_dir(&app, &state).await;
     let safety = backup::stage_restore(&state.db, &state.data_dir, &ext, location, &file_name).await?;
     std::thread::spawn(move || {

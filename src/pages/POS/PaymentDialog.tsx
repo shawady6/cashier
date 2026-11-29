@@ -3,7 +3,8 @@ import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
 import { btnGhost, btnPrimary, inputClass } from "../../components/ui";
 import { formatMoney, minorToInput } from "../../lib/format";
-import { api, type CartInput, type CartQuote, type CheckoutResult, type Customer } from "../../services/api";
+import ApprovalDialog from "../../components/ApprovalDialog";
+import { api, type OverrideInput, type CartInput, type CartQuote, type CheckoutResult, type Customer } from "../../services/api";
 
 /**
  * الدفع: الحقول نصوص فقط. المدفوع والباقي والفكة تُحسب في Rust عبر price_cart،
@@ -25,6 +26,7 @@ export default function PaymentDialog({
   const [quote, setQuote] = useState<CartQuote | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [needApproval, setNeedApproval] = useState<string | null>(null);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [customerId, setCustomerId] = useState("");
   const requestId = useRef(crypto.randomUUID());
@@ -48,15 +50,22 @@ export default function PaymentDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cash, card, baseCart, customerId]);
 
-  async function confirm() {
-    if (busy) return;
+  async function confirm(approval?: OverrideInput) {
+    if (busy && !approval) return;
     setBusy(true);
     setError(null);
     try {
-      const r = await api.checkout({ ...baseCart, payments, customerId: customerId || null, clientRequestId: requestId.current });
+      const r = await api.checkout({ ...baseCart, payments, customerId: customerId || null, clientRequestId: requestId.current }, approval);
+      setNeedApproval(null);
       onDone(r);
     } catch (e) {
-      setError(String(e));
+      const m = String(e);
+      if (!approval && m.includes("موافقة مدير")) {
+        setNeedApproval(m);
+      } else {
+        setNeedApproval(null);
+        setError(m);
+      }
       setBusy(false);
     }
   }
@@ -66,6 +75,7 @@ export default function PaymentDialog({
   const chosen = customers.find((c) => c.id === customerId);
 
   return (
+    <>
     <Modal title="الدفع" onClose={busy ? () => {} : onClose}>
       <form onSubmit={(e) => { e.preventDefault(); if (ready) void confirm(); }} className="space-y-4">
         <div className="rounded-xl bg-navy-900 p-4 text-center text-white">
@@ -118,5 +128,7 @@ export default function PaymentDialog({
         </div>
       </form>
     </Modal>
+    {needApproval && <ApprovalDialog message={needApproval} onClose={() => setNeedApproval(null)} onApprove={(a) => confirm(a)} />}
+    </>
   );
 }

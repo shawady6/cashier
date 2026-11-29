@@ -30,8 +30,10 @@ pub async fn list_cash_sessions(state: State<'_, AppState>) -> Result<Vec<Sessio
 }
 #[tauri::command]
 pub async fn add_cash_entry(state: State<'_, AppState>, input: CashEntryInput) -> Result<String, AppError> {
-    crate::commands::guard(&state, "add_cash_entry").await?;
-    sessions::add_entry(&state.db, &input).await
+    let actor = crate::commands::guard_actor(&state, "add_cash_entry").await?;
+    let id = sessions::add_entry(&state.db, &input).await?;
+    crate::commands::audit_action(&state, &actor, "cash_entry", "cash_session", &id).await;
+    Ok(id)
 }
 #[tauri::command]
 pub async fn list_expense_categories(state: State<'_, AppState>) -> Result<Vec<ExpenseCategory>, AppError> {
@@ -50,8 +52,10 @@ pub async fn create_expense(state: State<'_, AppState>, input: ExpenseInput) -> 
 }
 #[tauri::command]
 pub async fn void_expense(state: State<'_, AppState>, id: String, reason: String) -> Result<(), AppError> {
-    crate::commands::guard(&state, "void_expense").await?;
-    expenses::void(&state.db, &id, &reason).await
+    let actor = crate::commands::guard_actor(&state, "void_expense").await?;
+    expenses::void(&state.db, &id, &reason).await?;
+    crate::commands::audit_action(&state, &actor, "expense_voided", "expense", &id).await;
+    Ok(())
 }
 #[tauri::command]
 pub async fn list_expenses(state: State<'_, AppState>, filter: ExpenseFilter) -> Result<ExpenseReport, AppError> {

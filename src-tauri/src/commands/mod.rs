@@ -133,3 +133,12 @@ pub async fn list_business_profiles(
     crate::commands::guard(&state, "list_business_profiles").await?;
     settings::list_business_profiles(&state.db).await
 }
+
+/// سطر تدقيق سريع لعملية حساسة نفّذها `actor`.
+pub async fn audit_action(state: &AppState, actor: &Actor, event: &str, entity: &str, detail: &str) {
+    crate::modules::auth::audit::log(
+        &state.db,
+        &crate::modules::auth::audit::Entry { user_id: Some(&actor.user_id), username: &actor.username, event, entity, detail, ..Default::default() },
+    )
+    .await;
+}

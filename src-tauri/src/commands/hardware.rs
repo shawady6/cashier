@@ -25,7 +25,8 @@ pub async fn print_receipt_image(state: State<'_, AppState>, input: RasterInput,
 
 #[tauri::command]
 pub async fn open_cash_drawer(state: State<'_, AppState>) -> Result<(), AppError> {
-    crate::commands::guard(&state, "open_cash_drawer").await?;
+    let actor = crate::commands::guard_actor(&state, "open_cash_drawer").await?;
+    crate::commands::audit_action(&state, &actor, "drawer_opened", "drawer", "فتح الدرج يدويًا").await;
     let all = settings::get_all(&state.db).await?;
     tauri::async_runtime::spawn_blocking(move || hardware::open_drawer(&all))
         .await

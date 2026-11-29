@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import AccordionSection from "../../components/AccordionSection";
 import PageHeader from "../../components/PageHeader";
+import AuditSection from "./AuditSection";
+import SecuritySection from "./SecuritySection";
+import UsersSection from "./UsersSection";
+import { useAuthStore } from "../../store/authStore";
 import AdvancedSettings from "./AdvancedSettings";
 import AboutSection from "./AboutSection";
 import BackupSection from "./BackupSection";
@@ -14,6 +18,8 @@ const inputClass =
 export default function SettingsPage() {
   const settings = useSettingsStore((s) => s.settings);
   const update = useSettingsStore((s) => s.update);
+  const can = useAuthStore((s) => s.can);
+  useAuthStore((s) => s.session);
   const [profiles, setProfiles] = useState<BusinessProfile[]>([]);
   const [form, setForm] = useState({ store_name: "", store_address: "", store_phone: "" });
   const [openId, setOpenId] = useState<string | null>(() => {
@@ -71,6 +77,21 @@ export default function SettingsPage() {
         </div>
       )}
 
+      <AccordionSection id="account" title="حسابي والأمان" open={openId === "account"} onToggle={toggle}>
+        <SecuritySection />
+      </AccordionSection>
+      {can("users") && (
+        <AccordionSection id="users" title="المستخدمون والصلاحيات" open={openId === "users"} onToggle={toggle}>
+          <UsersSection />
+        </AccordionSection>
+      )}
+      {can("audit_view") && (
+        <AccordionSection id="audit" title="سجل التدقيق" open={openId === "audit"} onToggle={toggle}>
+          <AuditSection />
+        </AccordionSection>
+      )}
+
+      {can("settings") && (<>
       <AccordionSection id="store" title="بيانات المتجر" open={openId === "store"} onToggle={toggle}>
         <label className="block text-sm">
           اسم المتجر
@@ -155,12 +176,17 @@ export default function SettingsPage() {
       <AccordionSection id="pos" title="الكاشير والإيصال" open={openId === "pos"} onToggle={toggle}>
         <PosSettings />
       </AccordionSection>
-      <AccordionSection id="backup" title="النسخ الاحتياطي والاستعادة" open={openId === "backup"} onToggle={toggle}>
-        <BackupSection />
-      </AccordionSection>
-      <AccordionSection id="advanced" title="إعدادات متقدمة" open={openId === "advanced"} onToggle={toggle}>
-        <AdvancedSettings />
-      </AccordionSection>
+      </>)}
+      {can("backup") && (
+        <AccordionSection id="backup" title="النسخ الاحتياطي والاستعادة" open={openId === "backup"} onToggle={toggle}>
+          <BackupSection />
+        </AccordionSection>
+      )}
+      {can("advanced") && (
+        <AccordionSection id="advanced" title="إعدادات متقدمة" open={openId === "advanced"} onToggle={toggle}>
+          <AdvancedSettings />
+        </AccordionSection>
+      )}
       <AccordionSection id="about" title="حول البرنامج" open={openId === "about"} onToggle={toggle}>
         <AboutSection />
       </AccordionSection>
