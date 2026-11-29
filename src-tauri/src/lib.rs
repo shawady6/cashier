@@ -40,12 +40,36 @@ pub fn run() {
 
             app.manage(AppState {
                 db: pool,
+                auth: modules::auth::SessionStore::new(),
                 data_dir,
                 log_guard,
             });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            commands::auth_status,
+            commands::auth_login_names,
+            commands::auth_setup_owner,
+            commands::auth_login,
+            commands::auth_login_pin,
+            commands::auth_session,
+            commands::auth_logout,
+            commands::auth_lock,
+            commands::auth_unlock,
+            commands::auth_recover_owner,
+            commands::auth_change_password,
+            commands::auth_set_pin,
+            commands::auth_rotate_recovery,
+            commands::list_permissions,
+            commands::list_users,
+            commands::save_user,
+            commands::set_user_active,
+            commands::reset_user_password,
+            commands::clear_user_pin,
+            commands::list_roles,
+            commands::save_role,
+            commands::delete_role,
+            commands::list_audit,
             commands::get_app_info,
             commands::get_db_health,
             commands::get_settings,

@@ -15,87 +15,108 @@ use crate::modules::purchasing::{
 
 #[tauri::command]
 pub async fn list_warehouses(state: State<'_, AppState>) -> Result<Vec<Warehouse>, AppError> {
+    crate::commands::guard(&state, "list_warehouses").await?;
     warehouses::list(&state.db).await
 }
 #[tauri::command]
 pub async fn save_warehouse(state: State<'_, AppState>, input: WarehouseInput) -> Result<String, AppError> {
+    crate::commands::guard(&state, "save_warehouse").await?;
     warehouses::save(&state.db, &input).await
 }
 #[tauri::command]
 pub async fn stock_balances(state: State<'_, AppState>, filter: BalanceFilter) -> Result<BalancesReport, AppError> {
+    crate::commands::guard(&state, "stock_balances").await?;
     reports::balances(&state.db, &filter).await
 }
 #[tauri::command]
 pub async fn stock_movements(state: State<'_, AppState>, filter: MovementFilter) -> Result<Vec<MovementRow>, AppError> {
+    crate::commands::guard(&state, "stock_movements").await?;
     reports::movements(&state.db, &filter).await
 }
 #[tauri::command]
 pub async fn low_stock_report(state: State<'_, AppState>) -> Result<Vec<LowStockRow>, AppError> {
+    crate::commands::guard(&state, "low_stock_report").await?;
     reports::low_stock(&state.db).await
 }
 #[tauri::command]
 pub async fn create_transfer(state: State<'_, AppState>, input: TransferInput) -> Result<String, AppError> {
+    crate::commands::guard(&state, "create_transfer").await?;
     transfers::create(&state.db, &input).await
 }
 #[tauri::command]
 pub async fn list_transfers(state: State<'_, AppState>) -> Result<Vec<TransferRow>, AppError> {
+    crate::commands::guard(&state, "list_transfers").await?;
     transfers::list(&state.db).await
 }
 #[tauri::command]
 pub async fn create_count(state: State<'_, AppState>, input: CountInput) -> Result<String, AppError> {
+    crate::commands::guard(&state, "create_count").await?;
     counts::create(&state.db, &input).await
 }
 #[tauri::command]
 pub async fn list_counts(state: State<'_, AppState>) -> Result<Vec<CountRow>, AppError> {
+    crate::commands::guard(&state, "list_counts").await?;
     counts::list(&state.db).await
 }
 #[tauri::command]
 pub async fn get_count(state: State<'_, AppState>, id: String) -> Result<CountDetail, AppError> {
+    crate::commands::guard(&state, "get_count").await?;
     counts::get(&state.db, &id).await
 }
 #[tauri::command]
 pub async fn save_count_lines(state: State<'_, AppState>, id: String, lines: Vec<CountLineInput>) -> Result<(), AppError> {
+    crate::commands::guard(&state, "save_count_lines").await?;
     counts::save_lines(&state.db, &id, &lines).await
 }
 #[tauri::command]
 pub async fn finalize_count(state: State<'_, AppState>, id: String) -> Result<i64, AppError> {
+    crate::commands::guard(&state, "finalize_count").await?;
     counts::finalize(&state.db, &id).await
 }
 #[tauri::command]
 pub async fn cancel_count(state: State<'_, AppState>, id: String) -> Result<(), AppError> {
+    crate::commands::guard(&state, "cancel_count").await?;
     counts::cancel(&state.db, &id).await
 }
 
 #[tauri::command]
 pub async fn list_suppliers(state: State<'_, AppState>) -> Result<Vec<Supplier>, AppError> {
+    crate::commands::guard(&state, "list_suppliers").await?;
     suppliers::list(&state.db).await
 }
 #[tauri::command]
 pub async fn save_supplier(state: State<'_, AppState>, input: SupplierInput) -> Result<String, AppError> {
+    crate::commands::guard(&state, "save_supplier").await?;
     suppliers::save(&state.db, &input).await
 }
 #[tauri::command]
 pub async fn list_purchases(state: State<'_, AppState>, filter: PurchaseFilter) -> Result<Vec<PurchaseRow>, AppError> {
+    crate::commands::guard(&state, "list_purchases").await?;
     purchases::list(&state.db, &filter).await
 }
 #[tauri::command]
 pub async fn get_purchase(state: State<'_, AppState>, id: String) -> Result<PurchaseDetail, AppError> {
+    crate::commands::guard(&state, "get_purchase").await?;
     purchases::get(&state.db, &id).await
 }
 #[tauri::command]
 pub async fn save_purchase_draft(state: State<'_, AppState>, input: PurchaseInput) -> Result<String, AppError> {
+    crate::commands::guard(&state, "save_purchase_draft").await?;
     purchases::save_draft(&state.db, &input).await
 }
 #[tauri::command]
 pub async fn receive_purchase(state: State<'_, AppState>, id: String) -> Result<(), AppError> {
+    crate::commands::guard(&state, "receive_purchase").await?;
     purchases::receive_purchase(&state.db, &id).await
 }
 #[tauri::command]
 pub async fn cancel_purchase_draft(state: State<'_, AppState>, id: String) -> Result<(), AppError> {
+    crate::commands::guard(&state, "cancel_purchase_draft").await?;
     purchases::cancel_draft(&state.db, &id).await
 }
 #[tauri::command]
 pub async fn add_supplier_payment(state: State<'_, AppState>, input: SupplierPaymentInput) -> Result<String, AppError> {
+    crate::commands::guard(&state, "add_supplier_payment").await?;
     purchases::add_payment(&state.db, &input).await
 }
 #[derive(serde::Serialize)]
@@ -109,6 +130,7 @@ pub async fn create_purchase_return(
     state: State<'_, AppState>,
     input: PurchaseReturnInput,
 ) -> Result<PurchaseReturnResult, AppError> {
+    crate::commands::guard(&state, "create_purchase_return").await?;
     let (return_no, credit) = returns::create(&state.db, &input).await?;
     Ok(PurchaseReturnResult { return_no, credit })
 }

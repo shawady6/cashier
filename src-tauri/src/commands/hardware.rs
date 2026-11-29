@@ -6,7 +6,8 @@ use crate::modules::hardware::{self, PrinterInfo, RasterInput};
 use crate::modules::settings;
 
 #[tauri::command]
-pub async fn list_printers() -> Result<Vec<PrinterInfo>, AppError> {
+pub async fn list_printers(state: State<'_, AppState>) -> Result<Vec<PrinterInfo>, AppError> {
+    crate::commands::guard(&state, "list_printers").await?;
     tauri::async_runtime::spawn_blocking(hardware::list_printers)
         .await
         .map_err(|e| AppError::Internal(e.to_string()))?
@@ -15,6 +16,7 @@ pub async fn list_printers() -> Result<Vec<PrinterInfo>, AppError> {
 /// الطابعة تُقرأ من الإعدادات المحفوظة وليس من الواجهة. الواجهة ترسل صورة الإيصال فقط.
 #[tauri::command]
 pub async fn print_receipt_image(state: State<'_, AppState>, input: RasterInput, open_drawer: bool) -> Result<(), AppError> {
+    crate::commands::guard(&state, "print_receipt_image").await?;
     let all = settings::get_all(&state.db).await?;
     tauri::async_runtime::spawn_blocking(move || hardware::print_image(&all, &input, open_drawer))
         .await
@@ -23,6 +25,7 @@ pub async fn print_receipt_image(state: State<'_, AppState>, input: RasterInput,
 
 #[tauri::command]
 pub async fn open_cash_drawer(state: State<'_, AppState>) -> Result<(), AppError> {
+    crate::commands::guard(&state, "open_cash_drawer").await?;
     let all = settings::get_all(&state.db).await?;
     tauri::async_runtime::spawn_blocking(move || hardware::open_drawer(&all))
         .await

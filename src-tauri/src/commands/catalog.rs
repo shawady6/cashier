@@ -11,21 +11,25 @@ use crate::modules::products::{
 
 #[tauri::command]
 pub async fn list_lookups(state: State<'_, AppState>, kind: Kind) -> Result<Vec<LookupItem>, AppError> {
+    crate::commands::guard(&state, "list_lookups").await?;
     lookups::list(&state.db, kind).await
 }
 
 #[tauri::command]
 pub async fn save_lookup(state: State<'_, AppState>, kind: Kind, input: LookupInput) -> Result<String, AppError> {
+    crate::commands::guard(&state, "save_lookup").await?;
     lookups::save(&state.db, kind, input).await
 }
 
 #[tauri::command]
 pub async fn list_units(state: State<'_, AppState>) -> Result<Vec<Unit>, AppError> {
+    crate::commands::guard(&state, "list_units").await?;
     products::list_units(&state.db).await
 }
 
 #[tauri::command]
 pub async fn create_unit(state: State<'_, AppState>, input: UnitInput) -> Result<String, AppError> {
+    crate::commands::guard(&state, "create_unit").await?;
     products::create_unit(&state.db, &input).await
 }
 
@@ -34,21 +38,41 @@ pub async fn list_products(
     state: State<'_, AppState>,
     filter: ProductFilter,
 ) -> Result<Vec<ProductListItem>, AppError> {
-    products::list(&state.db, &filter).await
+    let actor = crate::commands::guard_actor(&state, "list_products").await?;
+    let mut items = products::list(&state.db, &filter).await?;
+    if !actor.has("view_cost") {
+        for i in &mut items {
+            i.purchase_price = 0;
+        }
+    }
+    Ok(items)
 }
 
 #[tauri::command]
 pub async fn get_product(state: State<'_, AppState>, id: String) -> Result<ProductDetail, AppError> {
-    products::get(&state.db, &id).await
+    let actor = crate::commands::guard_actor(&state, "get_product").await?;
+    let mut p = products::get(&state.db, &id).await?;
+    if !actor.has("view_cost") {
+        p.purchase_price = 0;
+        for v in &mut p.variants {
+            v.purchase_price = 0;
+        }
+        for u in &mut p.units {
+            u.purchase_price_minor = None;
+        }
+    }
+    Ok(p)
 }
 
 #[tauri::command]
-pub fn preview_product_prices(input: products::validate::PricePreviewInput) -> products::validate::PricePreview {
-    products::validate::preview_prices(&input)
+pub async fn preview_product_prices(state: State<'_, AppState>, input: products::validate::PricePreviewInput) -> Result<products::validate::PricePreview, AppError> {
+    crate::commands::guard(&state, "preview_product_prices").await?;
+    Ok(products::validate::preview_prices(&input))
 }
 
 #[tauri::command]
 pub async fn save_product(state: State<'_, AppState>, input: ProductInput) -> Result<String, AppError> {
+    crate::commands::guard(&state, "save_product").await?;
     products::save(&state.db, &input).await
 }
 
@@ -58,6 +82,7 @@ pub async fn set_product_archived(
     id: String,
     archived: bool,
 ) -> Result<(), AppError> {
+    crate::commands::guard(&state, "set_product_archived").await?;
     products::set_archived(&state.db, &id, archived).await
 }
 
@@ -66,6 +91,7 @@ pub async fn find_product_by_barcode(
     state: State<'_, AppState>,
     barcode: String,
 ) -> Result<Option<BarcodeMatch>, AppError> {
+    crate::commands::guard(&state, "find_product_by_barcode").await?;
     products::find_by_barcode(&state.db, &barcode).await
 }
 
@@ -75,15 +101,18 @@ pub async fn set_product_image(
     id: String,
     data_base64: String,
 ) -> Result<(), AppError> {
+    crate::commands::guard(&state, "set_product_image").await?;
     images::set_image(&state.db, &state.data_dir, &id, &data_base64).await
 }
 
 #[tauri::command]
 pub async fn remove_product_image(state: State<'_, AppState>, id: String) -> Result<(), AppError> {
+    crate::commands::guard(&state, "remove_product_image").await?;
     images::remove_image(&state.db, &state.data_dir, &id).await
 }
 
 #[tauri::command]
 pub async fn get_product_image(state: State<'_, AppState>, id: String) -> Result<Option<String>, AppError> {
+    crate::commands::guard(&state, "get_product_image").await?;
     images::get_image(&state.db, &state.data_dir, &id).await
 }

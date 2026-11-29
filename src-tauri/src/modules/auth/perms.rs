@@ -1,0 +1,189 @@
+//! الصلاحيات وجدول سياسة الأوامر. الجدول هو المصدر الوحيد لما يحتاجه كل أمر،
+//! واختبار يضمن أن كل أمر مسجّل في Tauri له قاعدة هنا (الغياب = رفض).
+
+/// (المفتاح، الاسم العربي، مجموعة العرض)
+pub const PERMISSIONS: &[(&str, &str)] = &[
+    ("sell", "البيع والفواتير"),
+    ("returns", "مرتجعات المبيعات"),
+    ("approve_discount", "الموافقة على خصم فوق حد الكاشير"),
+    ("view_cost", "رؤية التكلفة والربح"),
+    ("reports", "التقارير"),
+    ("cash_drawer", "الدُرج والنقدية"),
+    ("shifts", "فتح وإغلاق الورديات"),
+    ("expenses", "المصروفات"),
+    ("inventory", "المخزون والجرد والتحويلات"),
+    ("catalog", "المنتجات والأسعار"),
+    ("purchases", "المشتريات والموردون"),
+    ("customers", "العملاء والديون"),
+    ("audit_view", "عرض سجل التدقيق"),
+    ("backup", "النسخ الاحتياطي"),
+    ("restore", "استعادة النسخ"),
+    ("settings", "إعدادات المتجر والنظام"),
+    ("advanced", "الإعدادات المتقدمة والتحديثات"),
+    ("users", "المستخدمون والأدوار والأمان"),
+];
+
+/// عمليات لا تُسمح عند الدخول بالـ PIN (تحتاج الباسورد).
+pub const PIN_FORBIDDEN: &[&str] = &[
+    "returns", "view_cost", "reports", "expenses", "inventory", "catalog", "purchases", "audit_view", "backup", "restore", "settings", "advanced", "users",
+];
+
+pub fn is_valid(key: &str) -> bool {
+    PERMISSIONS.iter().any(|(k, _)| *k == key)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Rule {
+    /// بدون جلسة (شاشة الدخول).
+    Open,
+    /// أي مستخدم مسجّل دخوله (حتى لو عليه تغيير الباسورد).
+    SelfService,
+    /// أي مستخدم مسجّل.
+    Login,
+    /// صلاحية واحدة.
+    Perm(&'static str),
+    /// كل الصلاحيات معًا.
+    All(&'static [&'static str]),
+}
+
+pub const COMMAND_POLICY: &[(&str, Rule)] = &[
+    // النظام
+    ("get_app_info", Rule::Open),
+    ("get_db_health", Rule::Login),
+    ("get_settings", Rule::Open),
+    ("set_setting", Rule::Login), // الصلاحية الفعلية حسب المفتاح داخل الأمر
+    ("list_business_profiles", Rule::Open),
+    // الدخول والمستخدمون
+    ("auth_status", Rule::Open),
+    ("auth_setup_owner", Rule::Open),
+    ("auth_login", Rule::Open),
+    ("auth_login_pin", Rule::Open),
+    ("auth_recover_owner", Rule::Open),
+    ("auth_logout", Rule::Open),
+    ("auth_lock", Rule::Open),
+    ("auth_unlock", Rule::Open),
+    ("auth_session", Rule::Open),
+    ("auth_login_names", Rule::Open),
+    ("auth_change_password", Rule::SelfService),
+    ("auth_set_pin", Rule::SelfService),
+    ("auth_rotate_recovery", Rule::Perm("users")),
+    ("list_users", Rule::Perm("users")),
+    ("save_user", Rule::Perm("users")),
+    ("set_user_active", Rule::Perm("users")),
+    ("reset_user_password", Rule::Perm("users")),
+    ("clear_user_pin", Rule::Perm("users")),
+    ("list_roles", Rule::Perm("users")),
+    ("save_role", Rule::Perm("users")),
+    ("delete_role", Rule::Perm("users")),
+    ("list_audit", Rule::Perm("audit_view")),
+    ("list_permissions", Rule::Perm("users")),
+    // الكتالوج
+    ("list_lookups", Rule::Login),
+    ("save_lookup", Rule::Perm("catalog")),
+    ("list_units", Rule::Login),
+    ("create_unit", Rule::Perm("catalog")),
+    ("list_products", Rule::Login),
+    ("get_product", Rule::Login),
+    ("save_product", Rule::All(&["catalog", "view_cost"])),
+    ("preview_product_prices", Rule::Perm("catalog")),
+    ("set_product_archived", Rule::Perm("catalog")),
+    ("find_product_by_barcode", Rule::Login),
+    ("set_product_image", Rule::Perm("catalog")),
+    ("remove_product_image", Rule::Perm("catalog")),
+    ("get_product_image", Rule::Login),
+    // المبيعات
+    ("search_sellables", Rule::Perm("sell")),
+    ("price_cart", Rule::Perm("sell")),
+    ("checkout", Rule::Perm("sell")),
+    ("list_sales", Rule::Perm("sell")),
+    ("get_sale", Rule::Perm("sell")),
+    ("create_sales_return", Rule::Perm("sell")), // الصلاحية الفعلية داخل الأمر: returns أو موافقة مدير
+    ("suspend_sale", Rule::Perm("sell")),
+    ("list_suspended_sales", Rule::Perm("sell")),
+    ("resume_sale", Rule::Perm("sell")),
+    ("discard_suspended_sale", Rule::Perm("sell")),
+    // النسخ والملفات
+    ("list_backups", Rule::Perm("backup")),
+    ("create_backup", Rule::Perm("backup")),
+    ("check_backup", Rule::Perm("backup")),
+    ("delete_backup", Rule::Perm("backup")),
+    ("restore_backup", Rule::Perm("restore")),
+    ("app_folders", Rule::Login),
+    ("pick_folder", Rule::Perm("backup")),
+    ("open_app_folder", Rule::Login),
+    ("save_report_csv", Rule::Perm("reports")),
+    // الأجهزة والتحديث
+    ("list_printers", Rule::Perm("advanced")),
+    ("print_receipt_image", Rule::Perm("sell")),
+    ("open_cash_drawer", Rule::Perm("cash_drawer")),
+    ("check_update", Rule::Perm("advanced")),
+    ("install_update", Rule::Perm("advanced")),
+    // التقارير
+    ("report_sales", Rule::Perm("reports")),
+    ("report_product_profit", Rule::All(&["reports", "view_cost"])),
+    ("report_purchases", Rule::Perm("reports")),
+    ("report_profit_loss", Rule::All(&["reports", "view_cost"])),
+    ("report_debts", Rule::Perm("reports")),
+    ("report_inventory", Rule::All(&["reports", "view_cost"])),
+    // المخزون
+    ("adjust_stock", Rule::Perm("inventory")),
+    ("adjust_stock_many", Rule::Perm("inventory")),
+    ("list_warehouses", Rule::Login),
+    ("save_warehouse", Rule::Perm("inventory")),
+    ("stock_balances", Rule::Perm("inventory")),
+    ("stock_movements", Rule::Perm("inventory")),
+    ("low_stock_report", Rule::Perm("inventory")),
+    ("create_transfer", Rule::Perm("inventory")),
+    ("list_transfers", Rule::Perm("inventory")),
+    ("create_count", Rule::Perm("inventory")),
+    ("list_counts", Rule::Perm("inventory")),
+    ("get_count", Rule::Perm("inventory")),
+    ("save_count_lines", Rule::Perm("inventory")),
+    ("finalize_count", Rule::Perm("inventory")),
+    ("cancel_count", Rule::Perm("inventory")),
+    // المشتريات
+    ("list_suppliers", Rule::Perm("purchases")),
+    ("save_supplier", Rule::Perm("purchases")),
+    ("list_purchases", Rule::Perm("purchases")),
+    ("get_purchase", Rule::Perm("purchases")),
+    ("save_purchase_draft", Rule::Perm("purchases")),
+    ("receive_purchase", Rule::Perm("purchases")),
+    ("cancel_purchase_draft", Rule::Perm("purchases")),
+    ("add_supplier_payment", Rule::Perm("purchases")),
+    ("create_purchase_return", Rule::Perm("purchases")),
+    // المالية
+    ("open_cash_session", Rule::Perm("shifts")),
+    ("current_cash_session", Rule::Perm("sell")),
+    ("close_cash_session", Rule::Perm("shifts")),
+    ("list_cash_sessions", Rule::Perm("shifts")),
+    ("add_cash_entry", Rule::Perm("cash_drawer")),
+    ("list_expense_categories", Rule::Perm("expenses")),
+    ("save_expense_category", Rule::Perm("expenses")),
+    ("create_expense", Rule::Perm("expenses")),
+    ("void_expense", Rule::Perm("expenses")),
+    ("list_expenses", Rule::Perm("expenses")),
+    ("list_customers", Rule::Perm("customers")),
+    ("save_customer", Rule::Perm("customers")),
+    ("add_customer_payment", Rule::Perm("customers")),
+    ("customer_statement", Rule::Perm("customers")),
+];
+
+pub fn rule_for(cmd: &str) -> Option<Rule> {
+    COMMAND_POLICY.iter().find(|(c, _)| *c == cmd).map(|(_, r)| *r)
+}
+
+/// الصلاحية المطلوبة لتغيير إعداد معيّن.
+pub fn setting_permission(key: &str) -> &'static str {
+    if key == "theme" {
+        return "sell"; // تفضيل عرض فقط
+    }
+    if key.starts_with("sec_") {
+        "users"
+    } else if key.starts_with("backup_") {
+        "backup"
+    } else if ["printer_", "print_", "drawer_", "scanner_", "update_"].iter().any(|p| key.starts_with(p)) {
+        "advanced"
+    } else {
+        "settings"
+    }
+}

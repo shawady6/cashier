@@ -29,13 +29,18 @@ pub async fn price_cart(pool: &SqlitePool, input: &CartInput) -> Result<CartQuot
 }
 
 pub async fn checkout(pool: &SqlitePool, input: &CartInput) -> Result<CheckoutResult, AppError> {
+    checkout_as(pool, input, None).await
+}
+
+/// نفس البيع مع تسجيل الكاشير في نفس الـ transaction.
+pub async fn checkout_as(pool: &SqlitePool, input: &CartInput, cashier: Option<&str>) -> Result<CheckoutResult, AppError> {
     if input.items.is_empty() {
         return Err(AppError::Validation("السلة فارغة".into()));
     }
     let key = input.client_request_id.clone().filter(|k| !k.trim().is_empty()).unwrap_or_else(|| Uuid::new_v4().to_string());
 
     let mut tx = pool.begin().await?;
-    match checkout_in_tx(&mut tx, input, &key).await {
+    match checkout_in_tx(&mut tx, input, &key, cashier).await {
         Ok(r) => {
             tx.commit().await?;
             if !r.duplicate {
@@ -67,7 +72,7 @@ async fn existing(pool: &SqlitePool, key: &str) -> Result<Option<CheckoutResult>
     Ok(row.map(|(sale_id, invoice_no, total, change)| CheckoutResult { sale_id, invoice_no, total, change, duplicate: true }))
 }
 
-async fn checkout_in_tx(conn: &mut SqliteConnection, input: &CartInput, key: &str) -> Result<CheckoutResult, AppError> {
+async fn checkout_in_tx(conn: &mut SqliteConnection, input: &CartInput, key: &str, cashier: Option<&str>) -> Result<CheckoutResult, AppError> {
     // منع التكرار: نفس المفتاح يرجّع نفس الفاتورة.
     let dup: Option<(String, String, i64, i64)> =
         sqlx::query_as("SELECT id, invoice_no, total_minor, change_minor FROM sales WHERE idempotency_key = ?1")
@@ -118,8 +123,8 @@ async fn checkout_in_tx(conn: &mut SqliteConnection, input: &CartInput, key: &st
     let invoice_no = next_number(conn, "invoice", "INV-").await?;
     sqlx::query(
         "INSERT INTO sales (id, invoice_no, idempotency_key, warehouse_id, subtotal_minor, item_discount_minor, \
-         invoice_discount_minor, tax_minor, total_minor, paid_minor, change_minor, cost_minor, note, payment_status, customer_id) \
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)",
+         invoice_discount_minor, tax_minor, total_minor, paid_minor, change_minor, cost_minor, note, payment_status, customer_id, cashier_id) \
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16)",
     )
     .bind(&sale_id)
     .bind(&invoice_no)
@@ -136,6 +141,7 @@ async fn checkout_in_tx(conn: &mut SqliteConnection, input: &CartInput, key: &st
     .bind(input.note.trim())
     .bind(payment_status)
     .bind(&customer_id)
+    .bind(cashier)
     .execute(&mut *conn)
     .await?;
 
