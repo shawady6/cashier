@@ -38,3 +38,19 @@ export const navItems: NavItem[] = [
   { path: "/reports", label: "التقارير", icon: BarChart3, phase: 5, anyOf: ["reports"] },
   { path: "/settings", label: "الإعدادات", icon: Settings, phase: 0 },
 ];
+
+/** يطبّق ترتيبًا محفوظًا (مصفوفة مسارات) على قائمة عناصر؛ ما لم يُحفظ له ترتيب يبقى بترتيبه الأصلي في الآخر. */
+export function applyNavOrder(items: NavItem[], order: string[] | null): NavItem[] {
+  if (!order || order.length === 0) return items;
+  const remaining = new Map(items.map((i) => [i.path, i]));
+  const ordered: NavItem[] = [];
+  for (const p of order) {
+    const it = remaining.get(p);
+    if (it) {
+      ordered.push(it);
+      remaining.delete(p);
+    }
+  }
+  for (const it of items) if (remaining.has(it.path)) ordered.push(it);
+  return ordered;
+}

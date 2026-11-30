@@ -55,6 +55,22 @@ pub async fn pick_folder(state: State<'_, AppState>, app: AppHandle) -> Result<O
     .map_err(|e| AppError::Internal(e.to_string()))
 }
 
+/// نافذة اختيار ملف نسخة احتياطية (.db) من أي مكان — فلاشة خارجية مثلًا. المسار المختار يُفحص عند الاستخدام.
+#[tauri::command]
+pub async fn pick_backup_file(state: State<'_, AppState>, app: AppHandle) -> Result<Option<String>, AppError> {
+    crate::commands::guard(&state, "pick_backup_file").await?;
+    tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .add_filter("قاعدة بيانات", &["db"])
+            .blocking_pick_file()
+            .and_then(|p| p.into_path().ok())
+            .map(text)
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))
+}
+
 /// يفتح أحد مجلدات البرنامج المعروفة فقط في مستكشف ويندوز، وليس أي مسار.
 #[tauri::command]
 pub async fn open_app_folder(app: AppHandle, state: State<'_, AppState>, kind: String) -> Result<(), AppError> {

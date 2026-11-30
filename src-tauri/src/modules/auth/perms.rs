@@ -110,6 +110,8 @@ pub const COMMAND_POLICY: &[(&str, Rule)] = &[
     ("check_backup", Rule::Perm("backup")),
     ("delete_backup", Rule::Perm("backup")),
     ("restore_backup", Rule::Perm("restore")),
+    ("restore_external_backup", Rule::Perm("restore")),
+    ("pick_backup_file", Rule::Perm("restore")),
     ("app_folders", Rule::Login),
     ("pick_folder", Rule::Perm("backup")),
     ("open_app_folder", Rule::Login),

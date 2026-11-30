@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use tauri::{AppHandle, State};
 
 use crate::commands::files::documents;
@@ -53,6 +55,21 @@ pub async fn restore_backup(app: AppHandle, state: State<'_, AppState>, location
     crate::commands::audit_action(&state, &actor, "backup_restore_requested", "backup", &file_name).await;
     let ext = ext_dir(&app, &state).await;
     let safety = backup::stage_restore(&state.db, &state.data_dir, &ext, location, &file_name).await?;
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        app.restart();
+    });
+    Ok(safety)
+}
+
+/// استعادة من ملف خارجي بأي مسار (فلاشة مثلًا) اختاره المستخدم عبر نافذة اختيار ملف،
+/// وليس بالضرورة من مجلد النسخ المحلي أو مجلد النسخ الإضافي المُعدّ مسبقًا.
+#[tauri::command]
+pub async fn restore_external_backup(app: AppHandle, state: State<'_, AppState>, path: String) -> Result<BackupInfo, AppError> {
+    let actor = crate::commands::guard_actor(&state, "restore_backup").await?;
+    let src = PathBuf::from(&path);
+    crate::commands::audit_action(&state, &actor, "backup_restore_requested_external", "backup", &path).await;
+    let safety = backup::stage_restore_from_path(&state.db, &state.data_dir, &src).await?;
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(1500));
         app.restart();

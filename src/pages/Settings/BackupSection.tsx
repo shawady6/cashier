@@ -28,6 +28,7 @@ export default function BackupSection() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [restoring, setRestoring] = useState<BackupInfo | null>(null);
+  const [externalPath, setExternalPath] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [restarting, setRestarting] = useState(false);
   const [keep, setKeep] = useState("14");
@@ -101,6 +102,21 @@ export default function BackupSection() {
     }
   }
 
+  async function chooseExternalFile() {
+    const picked = await run(() => api.pickBackupFile());
+    if (picked) setExternalPath(picked);
+  }
+
+  async function restoreExternal() {
+    if (!externalPath) return;
+    const safety = await run(() => api.restoreExternalBackup(externalPath));
+    setExternalPath(null);
+    if (safety) {
+      setRestarting(true);
+      setMsg({ ok: true, text: `تم تجهيز الاستعادة من الملف الخارجي وحفظ نسخة أمان (${safety.fileName}). يُعاد تشغيل البرنامج الآن` });
+    }
+  }
+
   async function chooseFolder() {
     const picked = await run(() => api.pickFolder());
     if (!picked) return;
@@ -152,7 +168,13 @@ export default function BackupSection() {
           />
           نسخة تلقائية يوميًا
         </label>
+        <button type="button" className={btnGhost} disabled={busy || restarting} onClick={() => void chooseExternalFile()}>
+          استعادة نسخة خارجية…
+        </button>
       </div>
+      <p className="text-xs text-slate-500 dark:text-slate-400">
+        استعادة نسخة خارجية: اختر أي ملف نسخة احتياطية (.db) من أي مكان — فلاشة أو قرص خارجي مثلًا — بغض النظر عن مجلدات البرنامج المعتادة.
+      </p>
 
       <div className="space-y-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
         <div className="text-sm">
@@ -252,6 +274,26 @@ export default function BackupSection() {
                 استعادة وإعادة التشغيل
               </button>
               <button type="button" className={btnGhost} onClick={() => setRestoring(null)}>
+                إلغاء
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {externalPath && (
+        <Modal title="استعادة نسخة خارجية" onClose={() => setExternalPath(null)}>
+          <div className="space-y-4 text-sm">
+            <p dir="ltr" className="break-all rounded-lg bg-slate-50 p-2 text-start font-medium dark:bg-slate-900/40">
+              {externalPath}
+            </p>
+            <p>
+              سيُفحص هذا الملف أولًا، وستُستبدل بيانات البرنامج الحالية به إن كان سليمًا. تُحفظ نسخة أمان من البيانات الحالية قبل الاستبدال، ثم يُعاد تشغيل البرنامج.
+            </p>
+            <div className="flex gap-3">
+              <button type="button" className={btnPrimary} disabled={busy} onClick={() => void restoreExternal()}>
+                استعادة وإعادة التشغيل
+              </button>
+              <button type="button" className={btnGhost} onClick={() => setExternalPath(null)}>
                 إلغاء
               </button>
             </div>

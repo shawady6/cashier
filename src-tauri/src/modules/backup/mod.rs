@@ -316,6 +316,26 @@ pub async fn stage_restore(pool: &SqlitePool, data_dir: &Path, ext: &str, locati
     Ok(safety.backup)
 }
 
+/// استعادة من ملف خارجي بأي مسار (فلاشة مثلًا)، وليس بالضرورة من مجلد النسخ المحلي أو الخارجي المُعدّ.
+/// نفس مرحلتي الأمان: فحص الملف، ثم نسخة أمان من القاعدة الحالية، ثم تجهيز ملف الاستبدال.
+pub async fn stage_restore_from_path(pool: &SqlitePool, data_dir: &Path, src: &Path) -> Result<BackupInfo, AppError> {
+    if !src.is_absolute() {
+        return Err(AppError::Validation("مسار الملف يجب أن يكون كاملًا".into()));
+    }
+    if !src.is_file() {
+        return Err(AppError::Validation("الملف غير موجود".into()));
+    }
+    let check = verify_file(src).await;
+    if !check.ok {
+        return Err(AppError::Validation(format!("لا يمكن الاستعادة من هذا الملف: {}", check.message)));
+    }
+    let safety = create_backup(pool, data_dir, "pre-restore", "").await?;
+    prune(&backups_dir(data_dir), "pre-restore", KEEP_SAFETY_BACKUPS);
+    let pending = data_dir.join(PENDING_FILE);
+    copy_verified(src, &pending).await?;
+    Ok(safety.backup)
+}
+
 pub fn has_pending_restore(data_dir: &Path) -> bool {
     data_dir.join(PENDING_FILE).exists()
 }

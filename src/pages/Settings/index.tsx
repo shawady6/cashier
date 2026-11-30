@@ -9,6 +9,7 @@ import AdvancedSettings from "./AdvancedSettings";
 import AboutSection from "./AboutSection";
 import BackupSection from "./BackupSection";
 import PosSettings from "./PosSettings";
+import NavOrderSection from "./NavOrderSection";
 import { api, type BusinessProfile } from "../../services/api";
 import { useSettingsStore } from "../../store/settingsStore";
 
@@ -79,6 +80,9 @@ export default function SettingsPage() {
 
       <AccordionSection id="account" title="حسابي والأمان" open={openId === "account"} onToggle={toggle}>
         <SecuritySection />
+      </AccordionSection>
+      <AccordionSection id="nav-order" title="ترتيب القائمة الجانبية" open={openId === "nav-order"} onToggle={toggle}>
+        <NavOrderSection />
       </AccordionSection>
       {can("users") && (
         <AccordionSection id="users" title="المستخدمون والصلاحيات" open={openId === "users"} onToggle={toggle}>
