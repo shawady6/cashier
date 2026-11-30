@@ -11,6 +11,7 @@ const KIND_LABEL: Record<BackupInfo["kind"], string> = {
   "pre-migration": "قبل التحديث",
   "pre-restore": "قبل الاستعادة",
   "pre-update": "قبل التحديث",
+  "pre-reset": "قبل التصفير",
 };
 
 const keyOf = (b: BackupInfo) => `${b.location}/${b.fileName}`;

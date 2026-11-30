@@ -10,6 +10,7 @@ import AboutSection from "./AboutSection";
 import BackupSection from "./BackupSection";
 import PosSettings from "./PosSettings";
 import NavOrderSection from "./NavOrderSection";
+import FactoryResetSection from "./FactoryResetSection";
 import { api, type BusinessProfile } from "../../services/api";
 import { useSettingsStore } from "../../store/settingsStore";
 
@@ -20,7 +21,7 @@ export default function SettingsPage() {
   const settings = useSettingsStore((s) => s.settings);
   const update = useSettingsStore((s) => s.update);
   const can = useAuthStore((s) => s.can);
-  useAuthStore((s) => s.session);
+  const session = useAuthStore((s) => s.session);
   const [profiles, setProfiles] = useState<BusinessProfile[]>([]);
   const [form, setForm] = useState({ store_name: "", store_address: "", store_phone: "" });
   const [openId, setOpenId] = useState<string | null>(() => {
@@ -189,6 +190,11 @@ export default function SettingsPage() {
       {can("advanced") && (
         <AccordionSection id="advanced" title="إعدادات متقدمة" open={openId === "advanced"} onToggle={toggle}>
           <AdvancedSettings />
+        </AccordionSection>
+      )}
+      {session?.roleId === "role-owner" && (
+        <AccordionSection id="factory-reset" title="تصفير بيانات التجربة" open={openId === "factory-reset"} onToggle={toggle}>
+          <FactoryResetSection />
         </AccordionSection>
       )}
       <AccordionSection id="about" title="حول البرنامج" open={openId === "about"} onToggle={toggle}>

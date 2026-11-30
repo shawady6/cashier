@@ -50,7 +50,7 @@ pub struct BackupResult {
     pub external_error: Option<String>,
 }
 
-const KINDS: &[&str] = &["manual", "auto", "pre-migration", "pre-restore", "pre-update"];
+const KINDS: &[&str] = &["manual", "auto", "pre-migration", "pre-restore", "pre-update", "pre-reset"];
 
 fn kind_of(name: &str) -> Option<&'static str> {
     KINDS.iter().copied().find(|k| name.starts_with(&format!("{k}-")))
@@ -186,7 +186,7 @@ async fn stamp(pool: &SqlitePool) -> Result<(String, String), AppError> {
 /// ينشئ نسخة داخل مجلد البيانات، يفحصها، ثم ينسخها للمجلد الخارجي إن حُدد.
 /// فشل النسخ الخارجي لا يلغي النسخة المحلية السليمة، لكنه يُرجَع للمستخدم.
 pub async fn create_backup(pool: &SqlitePool, data_dir: &Path, kind: &str, ext: &str) -> Result<BackupResult, AppError> {
-    if !["manual", "auto", "pre-restore", "pre-update"].contains(&kind) {
+    if !["manual", "auto", "pre-restore", "pre-update", "pre-reset"].contains(&kind) {
         return Err(AppError::Validation("نوع نسخة غير صالح".into()));
     }
     let dir = backups_dir(data_dir);
@@ -223,7 +223,7 @@ pub async fn create_backup(pool: &SqlitePool, data_dir: &Path, kind: &str, ext: 
 }
 
 /// نسخ عبر ملف مؤقت ثم إعادة تسمية، مع فحص الناتج؛ لا يظهر ملف ناقص باسم نسخة.
-async fn copy_verified(src: &Path, dest: &Path) -> Result<(), AppError> {
+pub(crate) async fn copy_verified(src: &Path, dest: &Path) -> Result<(), AppError> {
     let tmp = dest.with_extension("db.part");
     let _ = std::fs::remove_file(&tmp);
     let res = async {
@@ -335,6 +335,12 @@ pub async fn stage_restore_from_path(pool: &SqlitePool, data_dir: &Path, src: &P
     copy_verified(src, &pending).await?;
     Ok(safety.backup)
 }
+
+pub(crate) fn pending_path(data_dir: &Path) -> PathBuf {
+    data_dir.join(PENDING_FILE)
+}
+
+pub(crate) const RESET_SAFETY_KEEP: usize = KEEP_SAFETY_BACKUPS;
 
 pub fn has_pending_restore(data_dir: &Path) -> bool {
     data_dir.join(PENDING_FILE).exists()

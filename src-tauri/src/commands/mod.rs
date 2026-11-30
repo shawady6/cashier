@@ -8,6 +8,7 @@ mod finance;
 mod hardware;
 mod inventory;
 mod reports;
+mod reset;
 mod sales;
 mod updates;
 pub use auth::*;
@@ -18,6 +19,7 @@ pub use finance::*;
 pub use hardware::*;
 pub use inventory::*;
 pub use reports::*;
+pub use reset::*;
 pub use sales::*;
 pub use updates::*;
 

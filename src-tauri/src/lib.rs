@@ -107,6 +107,7 @@ pub fn run() {
             commands::restore_backup,
             commands::restore_external_backup,
             commands::pick_backup_file,
+            commands::factory_reset,
             commands::list_printers,
             commands::print_receipt_image,
             commands::open_cash_drawer,

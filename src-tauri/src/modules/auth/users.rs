@@ -12,7 +12,7 @@ use crate::app_core::error::AppError;
 
 const DELAYS: [i64; 3] = [30, 120, 900];
 const BAD_LOGIN: &str = "اسم المستخدم أو الباسورد غير صحيح";
-const OWNER_ROLE: &str = "role-owner";
+pub(crate) const OWNER_ROLE: &str = "role-owner";
 
 fn bad<T>(m: &str) -> Result<T, AppError> {
     Err(AppError::Validation(m.to_string()))

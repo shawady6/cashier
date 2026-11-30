@@ -493,7 +493,7 @@ export interface StatementRow { date: string; kind: "sale" | "payment" | "return
 export interface Statement { customer: Customer; rows: StatementRow[] }
 
 export type BackupLocation = "local" | "external";
-export interface BackupInfo { fileName: string; kind: "manual" | "auto" | "pre-migration" | "pre-restore" | "pre-update"; location: BackupLocation; sizeBytes: number; modifiedAt: number }
+export interface BackupInfo { fileName: string; kind: "manual" | "auto" | "pre-migration" | "pre-restore" | "pre-update" | "pre-reset"; location: BackupLocation; sizeBytes: number; modifiedAt: number }
 export interface BackupCheck { ok: boolean; message: string; migrations: number }
 export interface BackupResult { backup: BackupInfo; externalCopied: boolean; externalError: string | null }
 
@@ -542,6 +542,7 @@ export const api = {
   restoreBackup: (location: BackupLocation, fileName: string) => invoke<BackupInfo>("restore_backup", { location, fileName }),
   pickBackupFile: () => invoke<string | null>("pick_backup_file"),
   restoreExternalBackup: (path: string) => invoke<BackupInfo>("restore_external_backup", { path }),
+  factoryReset: (confirmText: string) => invoke<BackupInfo>("factory_reset", { confirmText }),
   checkUpdate: () => invoke<UpdateInfo>("check_update"),
   installUpdate: () => invoke<void>("install_update"),
   listPrinters: () => invoke<PrinterInfo[]>("list_printers"),

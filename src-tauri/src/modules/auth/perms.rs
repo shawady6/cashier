@@ -21,11 +21,13 @@ pub const PERMISSIONS: &[(&str, &str)] = &[
     ("settings", "إعدادات المتجر والنظام"),
     ("advanced", "الإعدادات المتقدمة والتحديثات"),
     ("users", "المستخدمون والأدوار والأمان"),
+    ("factory_reset", "تصفير بيانات التجربة"),
 ];
 
 /// عمليات لا تُسمح عند الدخول بالـ PIN (تحتاج الباسورد).
 pub const PIN_FORBIDDEN: &[&str] = &[
     "returns", "view_cost", "reports", "expenses", "inventory", "catalog", "purchases", "audit_view", "backup", "restore", "settings", "advanced", "users",
+    "factory_reset",
 ];
 
 pub fn is_valid(key: &str) -> bool {
@@ -112,6 +114,7 @@ pub const COMMAND_POLICY: &[(&str, Rule)] = &[
     ("restore_backup", Rule::Perm("restore")),
     ("restore_external_backup", Rule::Perm("restore")),
     ("pick_backup_file", Rule::Perm("restore")),
+    ("factory_reset", Rule::Perm("factory_reset")),
     ("app_folders", Rule::Login),
     ("pick_folder", Rule::Perm("backup")),
     ("open_app_folder", Rule::Login),
