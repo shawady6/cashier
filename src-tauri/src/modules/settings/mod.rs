@@ -247,7 +247,7 @@ async fn validate(pool: &SqlitePool, key: &str, value: &str) -> Result<(), AppEr
     Ok(())
 }
 
-pub const SHORTCUT_ACTIONS: &[&str] = &["search", "pay", "suspend", "resume", "remove"];
+pub const SHORTCUT_ACTIONS: &[&str] = &["search", "pay", "suspend", "resume", "remove", "quickReturn"];
 
 /// اختصارات الكاشير: JSON لقاموس action -> مفتاح. لا يُسمح بتكرار نفس المفتاح.
 fn validate_shortcuts(value: &str) -> Result<(), AppError> {

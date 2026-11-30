@@ -1,4 +1,4 @@
-import { Minus, PauseCircle, PercentCircle, Plus, Printer, RotateCcw, Trash2, Wallet, X } from "lucide-react";
+import { Minus, PauseCircle, PercentCircle, Plus, Printer, RotateCcw, Trash2, Undo2, Wallet, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
@@ -14,11 +14,12 @@ import { api, type CheckoutResult } from "../../services/api";
 import { useSettingsStore } from "../../store/settingsStore";
 import DiscountDialog from "./DiscountDialog";
 import PaymentDialog from "./PaymentDialog";
+import QuickReturnDialog from "./QuickReturnDialog";
 import SearchBox, { type SearchBoxHandle } from "./SearchBox";
 import SuspendedDialog from "./SuspendedDialog";
 import { toCartInput, useCart } from "./useCart";
 
-type Dialog = null | "pay" | "resume" | "invoiceDiscount" | { lineDiscount: string };
+type Dialog = null | "pay" | "resume" | "invoiceDiscount" | "quickReturn" | { lineDiscount: string };
 
 export default function PosPage() {
   const shortcutsRaw = useSettingsStore((s) => s.settings.pos_shortcuts);
@@ -88,6 +89,7 @@ export default function PosPage() {
       else if (e.key === keys.pay) { e.preventDefault(); openPay(); }
       else if (e.key === keys.suspend) { e.preventDefault(); void suspend(); }
       else if (e.key === keys.resume) { e.preventDefault(); openResume(); }
+      else if (e.key === keys.quickReturn) { e.preventDefault(); setDialog("quickReturn"); }
       else if (e.key === keys.remove && !typing && cart.selected) { e.preventDefault(); cart.remove(cart.selected); }
     };
     window.addEventListener("keydown", onKey);
@@ -207,6 +209,9 @@ export default function PosPage() {
           <button className={`${btnGhost} justify-center`} disabled={!hasItems} onClick={suspend}><PauseCircle size={16} /> تعليق ({keys.suspend})</button>
           <button className={`${btnGhost} justify-center`} onClick={openResume}><RotateCcw size={16} /> استرجاع ({keys.resume})</button>
         </div>
+        <button className={`${btnGhost} justify-center`} onClick={() => setDialog("quickReturn")}>
+          <Undo2 size={16} /> مرتجع سريع ({keys.quickReturn})
+        </button>
         <button
           className={`${btnGhost} justify-center text-red-600`}
           disabled={!hasItems}
@@ -271,6 +276,16 @@ export default function PosPage() {
         </Modal>
       )}
       {receiptFor && <ReceiptDialog saleId={receiptFor} onClose={() => setReceiptFor(null)} />}
+      {dialog === "quickReturn" && (
+        <QuickReturnDialog
+          onClose={() => { setDialog(null); focusSearch(); }}
+          onDone={(refund, no) => {
+            setDialog(null);
+            notify(`تم تسجيل المرتجع ${no} بمبلغ ${formatMoney(refund)}`, "ok");
+            focusSearch();
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -109,6 +109,19 @@ pub async fn auth_rotate_recovery(state: State<'_, AppState>, password: String) 
     auth::rotate_recovery_key(&state.db, &actor, &password, now_secs()).await
 }
 
+/// تفضيلات واجهة خاصة بالمستخدم الحالي (مثل ترتيب القائمة الجانبية). لا علاقة لها بإعدادات المتجر العامة.
+#[tauri::command]
+pub async fn get_my_prefs(state: State<'_, AppState>) -> Result<std::collections::HashMap<String, String>, AppError> {
+    let actor = guard_actor(&state, "get_my_prefs").await?;
+    auth::prefs::get_all(&state.db, &actor.user_id).await
+}
+
+#[tauri::command]
+pub async fn set_my_pref(state: State<'_, AppState>, key: String, value: String) -> Result<(), AppError> {
+    let actor = guard_actor(&state, "set_my_pref").await?;
+    auth::prefs::set(&state.db, &actor.user_id, &key, &value).await
+}
+
 #[tauri::command]
 pub async fn list_permissions(state: State<'_, AppState>) -> Result<Vec<PermissionInfo>, AppError> {
     guard(&state, "list_permissions").await?;

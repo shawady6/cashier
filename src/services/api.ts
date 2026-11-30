@@ -533,6 +533,8 @@ export const api = {
   getDbHealth: () => invoke<DbHealth>("get_db_health"),
   getSettings: () => invoke<Record<string, string>>("get_settings"),
   setSetting: (key: string, value: string) => invoke<void>("set_setting", { key, value }),
+  getMyPrefs: () => invoke<Record<string, string>>("get_my_prefs"),
+  setMyPref: (key: string, value: string) => invoke<void>("set_my_pref", { key, value }),
   listBackups: () => invoke<BackupInfo[]>("list_backups"),
   createBackup: () => invoke<BackupResult>("create_backup"),
   checkBackup: (location: BackupLocation, fileName: string) => invoke<BackupCheck>("check_backup", { location, fileName }),
@@ -559,7 +561,7 @@ export const api = {
   searchSellables: (query: string) => invoke<Sellable[]>("search_sellables", { query }),
   priceCart: (cart: CartInput) => invoke<CartQuote>("price_cart", { cart }),
   checkout: (cart: CartInput, approval?: OverrideInput | null) => invoke<CheckoutResult>("checkout", { cart, approval: approval ?? null }),
-  listSales: (filter: { query?: string; dateFrom?: string; dateTo?: string }) =>
+  listSales: (filter: { query?: string; dateFrom?: string; dateTo?: string; limit?: number }) =>
     invoke<SaleListItem[]>("list_sales", { filter }),
   getSale: (id: string) => invoke<SaleDetail>("get_sale", { id }),
   createSalesReturn: (input: ReturnInput, approval?: OverrideInput | null) =>

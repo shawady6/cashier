@@ -4,6 +4,7 @@
 pub mod audit;
 pub mod password;
 pub mod perms;
+pub mod prefs;
 pub mod session;
 mod users;
 

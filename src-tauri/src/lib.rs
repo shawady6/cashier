@@ -60,6 +60,8 @@ pub fn run() {
             commands::auth_change_password,
             commands::auth_set_pin,
             commands::auth_rotate_recovery,
+            commands::get_my_prefs,
+            commands::set_my_pref,
             commands::list_permissions,
             commands::list_users,
             commands::save_user,

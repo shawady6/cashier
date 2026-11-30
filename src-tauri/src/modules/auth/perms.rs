@@ -76,6 +76,8 @@ pub const COMMAND_POLICY: &[(&str, Rule)] = &[
     ("save_role", Rule::Perm("users")),
     ("delete_role", Rule::Perm("users")),
     ("list_audit", Rule::Perm("audit_view")),
+    ("get_my_prefs", Rule::Login),
+    ("set_my_pref", Rule::Login),
     ("list_permissions", Rule::Perm("users")),
     // الكتالوج
     ("list_lookups", Rule::Login),
