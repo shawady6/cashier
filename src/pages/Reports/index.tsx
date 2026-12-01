@@ -119,7 +119,7 @@ export default function ReportsPage() {
       {error && <Alert kind="error">{error}</Alert>}
       {saved && (
         <Alert kind="ok">
-          <span>تم حفظ الملف في «المستندات\\POS System\\Reports» باسم </span>
+          <span>تم حفظ الملف في «المستندات\\حِسبة\\Reports» باسم </span>
           <span dir="ltr" className="font-semibold">{saved.fileName}</span>
           <button type="button" className="ms-3 font-semibold underline" onClick={() => void openReports()}>فتح المجلد</button>
         </Alert>

@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "POS System",
+  "productName": "حِسبة",
   "version": "0.1.0",
   "identifier": "com.shawady.pos",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "نظام نقاط البيع",
+        "title": "حِسبة",
         "width": 1280,
         "height": 800,
         "minWidth": 1024,

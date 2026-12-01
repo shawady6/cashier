@@ -1,10 +1,10 @@
-﻿# تجهيز الجهاز وتثبيت POS System بدون إنترنت.
+﻿# تجهيز الجهاز وتثبيت حِسبة بدون إنترنت.
 # يشغَّل عبر Setup.bat. لا يحتاج صلاحيات أدمن إلا لتثبيت WebView2 (تظهر نافذة موافقة ويندوز مرة واحدة).
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $docs = [Environment]::GetFolderPath('MyDocuments')
-$appRoot = Join-Path $docs 'POS System'
+$appRoot = Join-Path $docs 'حِسبة'
 $results = New-Object System.Collections.ArrayList
 $script:fatal = $false
 
@@ -70,7 +70,7 @@ Run-Step 'app' 'تثبيت البرنامج' {
     if (-not $setup) { return @('FAIL', 'ملف تثبيت البرنامج غير موجود بجوار السكربت') }
     Write-Host "Installing $($setup.Name) ..."
     $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait -PassThru
-    $exe = Join-Path $env:LOCALAPPDATA 'POS System\pos-system.exe'
+    $exe = Join-Path $env:LOCALAPPDATA 'حِسبة\pos-system.exe'
     if ($p.ExitCode -ne 0) { return @('FAIL', "فشل التثبيت (الكود $($p.ExitCode))") }
     if (-not (Test-Path $exe)) { return @('WARN', 'اكتمل التثبيت لكن لم أجد البرنامج في المسار المتوقع') }
     return @('OK', "تم التثبيت في $exe")
@@ -92,7 +92,7 @@ Run-Step 'printers' 'الطابعات' {
 
 $failed = @($results | Where-Object { $_.Status -eq 'FAIL' })
 $lines = New-Object System.Collections.ArrayList
-[void]$lines.Add('تقرير تجهيز الجهاز - POS System')
+[void]$lines.Add('تقرير تجهيز الجهاز - حِسبة')
 [void]$lines.Add((Get-Date -Format 'yyyy-MM-dd HH:mm'))
 [void]$lines.Add('')
 foreach ($r in $results) { [void]$lines.Add(('{0,-5} {1}: {2}' -f $r.Status, $r.Label, $r.Detail)) }
@@ -101,13 +101,13 @@ $report = Join-Path $appRoot 'setup-report.txt'
 $lines | Set-Content -Path $report -Encoding UTF8
 
 if ($failed.Count -eq 0) {
-    $msg = "تم تجهيز الجهاز وتثبيت البرنامج بنجاح.`nافتح البرنامج من قائمة ابدأ (POS System).`nالتقرير: $report"
+    $msg = "تم تجهيز الجهاز وتثبيت البرنامج بنجاح.`nافتح البرنامج من قائمة ابدأ (حِسبة).`nالتقرير: $report"
     $icon = [System.Windows.Forms.MessageBoxIcon]::Information
 } else {
     $msg = "تعذر إكمال التجهيز:`n" + (($failed | ForEach-Object { '- ' + $_.Label + ': ' + $_.Detail }) -join "`n") + "`nالتقرير: $report"
     $icon = [System.Windows.Forms.MessageBoxIcon]::Error
 }
 $opts = [System.Windows.Forms.MessageBoxOptions]'RtlReading,RightAlign'
-[void][System.Windows.Forms.MessageBox]::Show($msg, 'POS System', [System.Windows.Forms.MessageBoxButtons]::OK, $icon, [System.Windows.Forms.MessageBoxDefaultButton]::Button1, $opts)
+[void][System.Windows.Forms.MessageBox]::Show($msg, 'حِسبة', [System.Windows.Forms.MessageBoxButtons]::OK, $icon, [System.Windows.Forms.MessageBoxDefaultButton]::Button1, $opts)
 Start-Process notepad.exe $report
 if ($failed.Count -eq 0) { exit 0 } else { exit 1 }

@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-pub const ROOT_NAME: &str = "POS System";
+pub const ROOT_NAME: &str = "حِسبة";
 pub const BACKUPS_NAME: &str = "Backups";
 pub const REPORTS_NAME: &str = "Reports";
 
@@ -98,9 +98,9 @@ mod tests {
     fn folders_live_under_documents_or_fall_back_to_data_dir() {
         let docs = PathBuf::from("/docs");
         let data = PathBuf::from("/data");
-        assert_eq!(path_of(Some(&docs), &data, AppFolder::Root), PathBuf::from("/docs/POS System"));
-        assert_eq!(path_of(Some(&docs), &data, AppFolder::Backups), PathBuf::from("/docs/POS System/Backups"));
-        assert_eq!(path_of(Some(&docs), &data, AppFolder::Reports), PathBuf::from("/docs/POS System/Reports"));
+        assert_eq!(path_of(Some(&docs), &data, AppFolder::Root), PathBuf::from("/docs/حِسبة"));
+        assert_eq!(path_of(Some(&docs), &data, AppFolder::Backups), PathBuf::from("/docs/حِسبة/Backups"));
+        assert_eq!(path_of(Some(&docs), &data, AppFolder::Reports), PathBuf::from("/docs/حِسبة/Reports"));
         assert_eq!(path_of(None, &data, AppFolder::Reports), PathBuf::from("/data/files/Reports"));
         assert_eq!(AppFolder::parse("reports"), Some(AppFolder::Reports));
         assert_eq!(AppFolder::parse("../etc"), None);
@@ -110,7 +110,7 @@ mod tests {
     fn ensure_creates_the_folder() {
         let d = tmp();
         let p = ensure(Some(&d), &d, AppFolder::Reports).unwrap();
-        assert!(p.is_dir() && p.ends_with("POS System/Reports"));
+        assert!(p.is_dir() && p.ends_with("حِسبة/Reports"));
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -119,7 +119,7 @@ mod tests {
         let d = tmp();
         let mut s = HashMap::new();
         let def = effective_backup_dir(&s, Some(&d), &d);
-        assert!(Path::new(&def).ends_with("POS System/Backups") && Path::new(&def).is_dir());
+        assert!(Path::new(&def).ends_with("حِسبة/Backups") && Path::new(&def).is_dir());
         s.insert("backup_external_dir".into(), "  E:\\Mine ".into());
         assert_eq!(effective_backup_dir(&s, Some(&d), &d), "E:\\Mine");
         assert_eq!(effective_backup_dir(&HashMap::new(), None, &d), "", "بدون مستندات لا نسخ إضافي افتراضي");
