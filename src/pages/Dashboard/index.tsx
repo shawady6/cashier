@@ -66,7 +66,7 @@ export default function Dashboard() {
 
   const staleSession = d.session && ymd(new Date(d.session.openedAt)) !== ymd(now);
   const alerts: { to: string; text: string; tone: "warn" | "info" }[] = [];
-  if (d.low.length > 0) alerts.push({ to: "/inventory", text: `${d.low.length.toLocaleString("en-US")} صنف وصل لحد إعادة الطلب أو أقل`, tone: "warn" });
+  if (d.low.length > 0) alerts.push({ to: "/inventory?tab=balances&low=1", text: `${d.low.length.toLocaleString("en-US")} صنف وصل لحد إعادة الطلب أو أقل`, tone: "warn" });
   if (d.drafts > 0) alerts.push({ to: "/purchases", text: `${d.drafts.toLocaleString("en-US")} فاتورة شراء مسودة لم تُستلم`, tone: "warn" });
   if (staleSession) alerts.push({ to: "/expenses", text: "وردية الخزينة مفتوحة من يوم سابق", tone: "warn" });
   if (d.debts && d.debts.receivablesMinor > 0) alerts.push({ to: "/customers", text: `مستحق على العملاء ${formatMoney(d.debts.receivablesMinor)}`, tone: "info" });

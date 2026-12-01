@@ -1,15 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Alert from "../../components/Alert";
 import { cardClass, inputClass } from "../../components/ui";
 import { formatMoney, formatQty } from "../../lib/format";
 import { api, type BalancesReport, type LowStockRow, type Warehouse } from "../../services/api";
 
-export default function BalancesTab() {
+export default function BalancesTab({ initialLowOnly = false }: { initialLowOnly?: boolean }) {
   const [wh, setWh] = useState<Warehouse[]>([]);
   const [warehouseId, setWarehouseId] = useState("");
   const [query, setQuery] = useState("");
   const [report, setReport] = useState<BalancesReport | null>(null);
   const [low, setLow] = useState<LowStockRow[]>([]);
+  const [lowOnly, setLowOnly] = useState(initialLowOnly);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -26,13 +27,18 @@ export default function BalancesTab() {
     return () => clearTimeout(t);
   }, [warehouseId, query]);
 
+  const lowIds = useMemo(() => new Set(low.map((l) => l.productId)), [low]);
+  const rows = (report?.rows ?? []).filter((r) => !lowOnly || lowIds.has(r.productId));
+
   return (
     <div className="space-y-4">
       {error && <Alert kind="error">{error}</Alert>}
       {low.length > 0 && (
         <Alert kind="error">
-          أصناف وصلت للحد الأدنى ({low.length}): {low.slice(0, 6).map((l) => `${l.nameAr} (${formatQty(l.stockQtyMilli)}/${formatQty(l.minStockQtyMilli)})`).join("، ")}
-          {low.length > 6 ? " ..." : ""}
+          <span>{low.length.toLocaleString("en-US")} صنف وصل للحد الأدنى أو أقل.</span>
+          <button type="button" className="ms-3 font-semibold underline" onClick={() => setLowOnly((v) => !v)}>
+            {lowOnly ? "عرض كل الأرصدة" : "اعرض الناقص فقط"}
+          </button>
         </Alert>
       )}
       <div className="flex flex-wrap gap-2">
@@ -41,6 +47,9 @@ export default function BalancesTab() {
           {wh.map((w) => <option key={w.id} value={w.id}>{w.nameAr}</option>)}
         </select>
         <input className={`${inputClass} max-w-xs`} placeholder="بحث..." value={query} onChange={(e) => setQuery(e.target.value)} />
+        <label className="flex items-center gap-1.5 text-sm">
+          <input type="checkbox" checked={lowOnly} onChange={(e) => setLowOnly(e.target.checked)} /> الناقص فقط
+        </label>
         <div className="ms-auto text-sm text-slate-500">قيمة المخزون: <b>{formatMoney(report?.totalValueMinor ?? 0)}</b></div>
       </div>
       <div className={`${cardClass} overflow-x-auto`}>
@@ -55,11 +64,11 @@ export default function BalancesTab() {
             </tr>
           </thead>
           <tbody>
-            {(report?.rows ?? []).length === 0 && (
-              <tr><td colSpan={5} className="p-6 text-center text-slate-400">لا توجد أرصدة.</td></tr>
+            {rows.length === 0 && (
+              <tr><td colSpan={5} className="p-6 text-center text-slate-400">{lowOnly ? "لا يوجد صنف ناقص." : "لا توجد أرصدة."}</td></tr>
             )}
-            {(report?.rows ?? []).map((r) => (
-              <tr key={`${r.warehouseId}-${r.productId}-${r.variantId ?? ""}`} className="border-t border-slate-100 dark:border-slate-700">
+            {rows.map((r) => (
+              <tr key={`${r.warehouseId}-${r.productId}-${r.variantId ?? ""}`} className={`border-t border-slate-100 dark:border-slate-700 ${lowIds.has(r.productId) ? "bg-red-50 dark:bg-red-950/30" : ""}`}>
                 <td className="p-3">{r.nameAr}{r.variantName ? ` — ${r.variantName}` : ""}</td>
                 <td className="p-3">{r.warehouseName}</td>
                 <td className="p-3">{formatQty(r.qtyMilli)} {r.baseUnitName}</td>

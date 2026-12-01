@@ -269,7 +269,7 @@ export interface InventorySummary {
   lowStockCount: number;
   warehouses: { nameAr: string; valueMinor: number }[];
 }
-export type CsvKind = "sales_daily" | "product_profit" | "purchases_suppliers" | "purchases_products" | "profit_loss" | "debts";
+export type CsvKind = "sales_daily" | "product_profit" | "purchases_suppliers" | "purchases_products" | "profit_loss" | "debts" | "low_stock";
 
 export interface PricePreviewInput {
   factor?: string;

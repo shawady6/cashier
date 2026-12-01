@@ -12,6 +12,7 @@ import {
   type DateRange,
   type DebtsSummary,
   type InventorySummary,
+  type LowStockRow,
   type ProductProfitRow,
   type ProfitLoss,
   type SavedFile,
@@ -70,6 +71,7 @@ export default function ReportsPage() {
   const [pnl, setPnl] = useState<ProfitLoss | null>(null);
   const [debts, setDebts] = useState<DebtsSummary | null>(null);
   const [inv, setInv] = useState<InventorySummary | null>(null);
+  const [low, setLow] = useState<LowStockRow[] | null>(null);
 
   const load = useCallback(() => {
     setError(null);
@@ -79,14 +81,17 @@ export default function ReportsPage() {
     if (tab === "purchases") api.reportPurchases(range).then(setPurchases).catch(fail);
     if (tab === "pnl") api.reportProfitLoss(range).then(setPnl).catch(fail);
     if (tab === "debts") api.reportDebts().then(setDebts).catch(fail);
-    if (tab === "inventory") api.reportInventory().then(setInv).catch(fail);
+    if (tab === "inventory") {
+      api.reportInventory().then(setInv).catch(fail);
+      api.lowStockReport().then(setLow).catch(fail);
+    }
   }, [tab, range, sort]);
   useEffect(load, [load]);
 
   const usesRange = tab !== "debts" && tab !== "inventory";
   const exportKind: CsvKind | null =
     tab === "sales" ? "sales_daily" : tab === "products" ? "product_profit" : tab === "purchases" ? "purchases_suppliers"
-    : tab === "pnl" ? "profit_loss" : tab === "debts" ? "debts" : null;
+    : tab === "pnl" ? "profit_loss" : tab === "debts" ? "debts" : tab === "inventory" ? "low_stock" : null;
 
   const [saved, setSaved] = useState<SavedFile | null>(null);
 
@@ -334,6 +339,21 @@ export default function ReportsPage() {
               {inv.warehouses.length === 0 && <Empty cols={2} />}
               {inv.warehouses.map((w) => (
                 <tr key={w.nameAr} className="border-t border-slate-100 dark:border-slate-700"><td className={td}>{w.nameAr}</td><td className={td}>{formatMoney(w.valueMinor)}</td></tr>
+              ))}
+            </tbody>
+          </Table>
+
+          <h3 className="font-semibold">الأصناف تحت حد إعادة الطلب{low ? ` (${low.length.toLocaleString("en-US")})` : ""}</h3>
+          <Table>
+            <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40"><tr><th className={th}>الصنف</th><th className={th}>الرصيد الحالي</th><th className={th}>حد إعادة الطلب</th></tr></thead>
+            <tbody>
+              {(low ?? []).length === 0 && <Empty cols={3} />}
+              {(low ?? []).map((r) => (
+                <tr key={r.productId} className="border-t border-slate-100 dark:border-slate-700">
+                  <td className={td}>{r.nameAr}</td>
+                  <td className={`${td} text-red-600 font-semibold`}>{formatQty(r.stockQtyMilli)} {r.baseUnitName}</td>
+                  <td className={td}>{formatQty(r.minStockQtyMilli)} {r.baseUnitName}</td>
+                </tr>
               ))}
             </tbody>
           </Table>

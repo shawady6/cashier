@@ -216,3 +216,24 @@ async fn csv_export_has_decimal_money_escaping_and_unknown_kinds_fail() {
     assert!(prof.contains("\"'=سكر, \"\"أبيض\"\"\",,10,150.00,100.00,50.00,33.33"), "{prof}");
     assert!(export_csv(&pool, "nope", &today()).await.is_err());
 }
+
+#[tokio::test]
+async fn low_stock_report_and_csv_list_items_at_or_under_reorder_point() {
+    let pool = memory_pool().await;
+    let mut low_input = crate::modules::test_helpers::base_input("زيت تحت الحد", "10", "15");
+    low_input.min_stock_qty = "5".into();
+    let low_id = crate::modules::products::save(&pool, &low_input).await.unwrap();
+    stock(&pool, &low_id, "3", "10").await;
+
+    let ok_input = crate::modules::test_helpers::base_input("أرز فوق الحد", "10", "15");
+    let ok_id = crate::modules::products::save(&pool, &ok_input).await.unwrap();
+    stock(&pool, &ok_id, "50", "10").await;
+
+    let low = crate::modules::inventory::reports::low_stock(&pool).await.unwrap();
+    assert_eq!(low.len(), 1);
+    assert_eq!(low[0].product_id, low_id);
+
+    let csv = export_csv(&pool, "low_stock", &today()).await.unwrap();
+    assert!(csv.contains("زيت تحت الحد"));
+    assert!(!csv.contains("أرز فوق الحد"));
+}

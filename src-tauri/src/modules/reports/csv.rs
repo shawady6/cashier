@@ -5,6 +5,7 @@ use sqlx::SqlitePool;
 use super::{debts_summary, product_profit, profit_loss, purchases_report, sales_report, Range};
 use crate::app_core::error::AppError;
 use crate::app_core::money::{format_milli, format_minor};
+use crate::modules::inventory;
 
 fn esc(v: &str) -> String {
     // منع تنفيذ صيغ Excel من نص مُدخل: أي حقل يبدأ برمز صيغة يُسبق بفاصلة عليا
@@ -78,6 +79,14 @@ pub async fn export_csv(pool: &SqlitePool, kind: &str, range: &Range) -> Result<
             rows.push(vec!["صافي الربح".into(), m(p.net_profit_minor)]);
             render(&["البند", "القيمة"], rows)
         }
+        "low_stock" => render(
+            &["الصنف", "الوحدة", "الرصيد الحالي", "حد إعادة الطلب"],
+            inventory::reports::low_stock(pool)
+                .await?
+                .iter()
+                .map(|r| vec![r.name_ar.clone(), r.base_unit_name.clone(), format_milli(r.stock_qty_milli), format_milli(r.min_stock_qty_milli)])
+                .collect(),
+        ),
         "debts" => {
             let d = debts_summary(pool).await?;
             let mut rows: Vec<Vec<String>> = d.customers.iter().map(|c| vec!["عميل".into(), c.name_ar.clone(), c.phone.clone(), m(c.amount_minor)]).collect();
