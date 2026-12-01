@@ -160,7 +160,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         purchases::receive_purchase(&pool, &purchase_id).await?;
     }
 
+    // إخراج الملف كملف واحد مستقل (بدون WAL مرافق) بنفس الطريقة الآمنة المستخدمة في النسخ
+    // الاحتياطي الحقيقي (VACUUM INTO)، بدل ترك البيانات موزعة بين .db وملف WAL.
+    let vacuum_target = format!("{out}.vacuum-tmp");
+    let _ = std::fs::remove_file(&vacuum_target);
+    sqlx::query("VACUUM INTO ?1").bind(vacuum_target.clone()).execute(&pool).await?;
     pool.close().await;
+    std::fs::remove_file(&path)?;
+    for ext in ["-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{out}{ext}"));
+    }
+    std::fs::rename(&vacuum_target, &path)?;
+
     println!("تم إنشاء قاعدة بيانات تجريبية: {out}");
     println!("اسم الدخول: demo — كلمة المرور: Demo@12345");
     Ok(())
