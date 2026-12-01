@@ -172,6 +172,29 @@ export default function ReportsPage() {
             <StatCard label="تكلفة المباع" value={formatMoney(sales.cogsMinor)} />
             <StatCard label="الربح" value={`${formatMoney(sales.profitMinor)} (${formatBp(sales.marginBp)})`} />
           </div>
+          {sales.byDay.length > 1 && (
+            <section className={`${cardClass} p-4`}>
+              <h3 className="mb-3 font-semibold">المبيعات والربح باليوم</h3>
+              <div className="flex h-44 items-end gap-2 overflow-x-auto" role="img" aria-label="رسم المبيعات والربح باليوم">
+                {sales.byDay.map((d) => {
+                  const max = Math.max(1, ...sales.byDay.map((x) => Math.max(x.totalMinor, x.profitMinor)));
+                  return (
+                    <div key={d.day} className="flex min-w-[2.5rem] flex-1 flex-col items-center gap-1">
+                      <div className="flex h-36 w-full items-end justify-center gap-1">
+                        <div className="w-1/2 rounded-t bg-teal-500" style={{ height: `${(d.totalMinor / max) * 100}%` }} title={`المبيعات: ${formatMoney(d.totalMinor)}`} />
+                        <div className="w-1/2 rounded-t bg-amber-400" style={{ height: `${(Math.max(d.profitMinor, 0) / max) * 100}%` }} title={`الربح: ${formatMoney(d.profitMinor)}`} />
+                      </div>
+                      <span className="text-xs text-slate-500">{new Date(`${d.day}T00:00:00`).toLocaleDateString("en-US", { month: "numeric", day: "numeric" })}</span>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="mt-2 flex gap-4 text-xs text-slate-500">
+                <span className="flex items-center gap-1"><i className="inline-block h-2 w-2 rounded-sm bg-teal-500" /> المبيعات</span>
+                <span className="flex items-center gap-1"><i className="inline-block h-2 w-2 rounded-sm bg-amber-400" /> الربح</span>
+              </div>
+            </section>
+          )}
           <Table>
             <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40"><tr>
               <th className={th}>اليوم</th><th className={th}>الفواتير</th><th className={th}>الإجمالي</th><th className={th}>المرتجعات</th><th className={th}>التكلفة</th><th className={th}>الربح</th>
@@ -223,6 +246,26 @@ export default function ReportsPage() {
         </div>
       )}
 
+      {tab === "products" && products.length > 0 && (
+        <section className={`${cardClass} mb-4 p-4`}>
+          <h3 className="mb-3 font-semibold">أعلى 10 أصناف ({sort === "revenue" ? "إيرادًا" : sort === "qty" ? "مبيعًا" : "ربحًا"})</h3>
+          <div className="space-y-2">
+            {products.slice(0, 10).map((p) => {
+              const value = sort === "revenue" ? p.revenueMinor : sort === "qty" ? p.qtyBaseMilli : p.profitMinor;
+              const max = Math.max(1, ...products.slice(0, 10).map((x) => (sort === "revenue" ? x.revenueMinor : sort === "qty" ? x.qtyBaseMilli : x.profitMinor)));
+              return (
+                <div key={`${p.productId}-${p.variantId ?? ""}`} className="flex items-center gap-2 text-sm">
+                  <span className="w-40 shrink-0 truncate">{p.nameAr}</span>
+                  <div className="h-4 flex-1 overflow-hidden rounded bg-slate-100 dark:bg-slate-700">
+                    <div className={`h-full rounded ${profitClass(value) === "text-red-600" ? "bg-red-500" : "bg-teal-500"}`} style={{ width: `${Math.max(2, (Math.abs(value) / max) * 100)}%` }} />
+                  </div>
+                  <span className="w-28 shrink-0 text-end font-semibold">{sort === "qty" ? formatQty(value) : formatMoney(value)}</span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
       {tab === "products" && (
         <Table>
           <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40"><tr>
