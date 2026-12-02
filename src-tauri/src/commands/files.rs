@@ -103,3 +103,16 @@ pub async fn save_report_csv(app: AppHandle, state: State<'_, AppState>, kind: S
     let file_name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
     Ok(SavedFile { path: text(path), file_name })
 }
+
+/// يحفظ تقرير Excel حقيقي (.xlsx) داخل مجلد Reports الثابت.
+#[tauri::command]
+pub async fn save_report_xlsx(app: AppHandle, state: State<'_, AppState>, kind: String, range: Range) -> Result<SavedFile, AppError> {
+    crate::commands::guard(&state, "save_report_xlsx").await?;
+    let bytes = reports::xlsx::export_xlsx(&state.db, &kind, &range).await?;
+    let dir = files::ensure(documents(&app).as_deref(), &state.data_dir, AppFolder::Reports)?;
+    let base = format!("{}_{}_{}", kind, range.date_from.as_deref().unwrap_or("all"), range.date_to.as_deref().unwrap_or("all"));
+    let path = files::unique_path(&dir, &base, "xlsx");
+    std::fs::write(&path, bytes)?;
+    let file_name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    Ok(SavedFile { path: text(path), file_name })
+}

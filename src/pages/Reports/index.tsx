@@ -112,6 +112,15 @@ export default function ReportsPage() {
     }
   }
 
+  async function exportXlsxNow(kind: CsvKind) {
+    try {
+      setError(null);
+      setSaved(await api.saveReportXlsx(kind, range));
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+
   function pick(p: Preset) {
     setPreset(p);
     if (p !== "custom") setRange(presetRange(p));
@@ -157,6 +166,7 @@ export default function ReportsPage() {
         )}
         <span className="flex-1" />
         {exportKind && <button className={btnGhost} onClick={() => void exportNow(exportKind)}><Download size={16} /> تصدير CSV</button>}
+        {exportKind && <button className={btnGhost} onClick={() => void exportXlsxNow(exportKind)}><Download size={16} /> تصدير Excel</button>}
         {tab === "purchases" && <button className={btnGhost} onClick={() => void exportNow("purchases_products")}><Download size={16} /> تصدير الأصناف</button>}
       </div>
 

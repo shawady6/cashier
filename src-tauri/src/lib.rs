@@ -120,6 +120,7 @@ pub fn run() {
             commands::report_debts,
             commands::report_inventory,
             commands::save_report_csv,
+            commands::save_report_xlsx,
             commands::app_folders,
             commands::pick_folder,
             commands::open_app_folder,

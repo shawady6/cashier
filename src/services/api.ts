@@ -607,6 +607,7 @@ export const api = {
   reportDebts: () => invoke<DebtsSummary>("report_debts"),
   reportInventory: () => invoke<InventorySummary>("report_inventory"),
   saveReportCsv: (kind: CsvKind, range: DateRange) => invoke<SavedFile>("save_report_csv", { kind, range }),
+  saveReportXlsx: (kind: CsvKind, range: DateRange) => invoke<SavedFile>("save_report_xlsx", { kind, range }),
   appFolders: () => invoke<AppFolders>("app_folders"),
   pickFolder: () => invoke<string | null>("pick_folder"),
   openAppFolder: (kind: "root" | "backups" | "reports") => invoke<void>("open_app_folder", { kind }),

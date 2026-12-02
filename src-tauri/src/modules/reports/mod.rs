@@ -7,6 +7,7 @@ mod debts;
 mod pnl;
 mod purchases;
 mod sales;
+pub mod xlsx;
 
 #[cfg(test)]
 mod tests;

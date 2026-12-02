@@ -119,6 +119,7 @@ pub const COMMAND_POLICY: &[(&str, Rule)] = &[
     ("pick_folder", Rule::Perm("backup")),
     ("open_app_folder", Rule::Login),
     ("save_report_csv", Rule::Perm("reports")),
+    ("save_report_xlsx", Rule::Perm("reports")),
     // الأجهزة والتحديث
     ("list_printers", Rule::Perm("advanced")),
     ("print_receipt_image", Rule::Perm("sell")),
