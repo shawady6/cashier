@@ -123,6 +123,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     barcode: None,
                     purchase_price: Some(p.carton_cost.into()),
                 }],
+                qty_discounts: vec![],
             },
         )
         .await?;

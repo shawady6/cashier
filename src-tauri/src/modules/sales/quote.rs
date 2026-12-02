@@ -36,11 +36,31 @@ pub async fn tax_rate_bp(conn: &mut SqliteConnection) -> Result<i64, AppError> {
     Ok(v.and_then(|s| s.parse().ok()).unwrap_or(0))
 }
 
+async fn qty_discounts_enabled(conn: &mut SqliteConnection) -> Result<bool, AppError> {
+    let v: Option<String> = sqlx::query_scalar("SELECT setting_value FROM settings WHERE setting_key = 'qty_discounts_enabled'")
+        .fetch_optional(&mut *conn)
+        .await?;
+    Ok(v.as_deref() == Some("1"))
+}
+
+/// أفضل سعر وحدة أساسية مطابق لهذه الكمية (أعلى حد أدنى يحققه base_qty_milli)، إن وُجد.
+async fn qty_discount_price(conn: &mut SqliteConnection, product_id: &str, base_qty_milli: i64) -> Result<Option<i64>, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT unit_price_minor FROM product_qty_discounts \
+         WHERE product_id = ?1 AND min_qty_milli <= ?2 ORDER BY min_qty_milli DESC LIMIT 1",
+    )
+    .bind(product_id)
+    .bind(base_qty_milli)
+    .fetch_optional(&mut *conn)
+    .await?)
+}
+
 pub async fn quote(conn: &mut SqliteConnection, input: &CartInput) -> Result<CartQuote, AppError> {
     if input.items.len() > MAX_LINES {
         return bad("عدد بنود الفاتورة كبير جدًا");
     }
     let rate = tax_rate_bp(conn).await?;
+    let qty_discounts_on = qty_discounts_enabled(conn).await?;
     let mut lines: Vec<QuoteLine> = Vec::new();
     let mut nets: Vec<i64> = Vec::new();
 
@@ -124,10 +144,19 @@ pub async fn quote(conn: &mut SqliteConnection, input: &CartInput) -> Result<Car
         if base_qty <= 0 {
             return bad("الكمية صغيرة جدًا بعد تحويل الوحدة");
         }
-        // سعر الوحدة الكبيرة المخصص يسري على المنتج بلا متغيرات؛ غير ذلك سعر القطعة × المعامل.
-        let unit_price = match (unit_price_override, &item.variant_id) {
-            (Some(o), None) => o,
-            _ => unit_price_for(base_price, factor),
+        // خصم الكمية: سعر وحدة أساسية بديل لو مفعّل من الإعدادات، البيع بالوحدة الأساسية نفسها
+        // (مش وحدة كبيرة لها سعرها الخاص)، المنتج بلا متغيرات، وكميته وصلت لحد تدرّج محفوظ.
+        let discounted_base_price = if qty_discounts_on && item.variant_id.is_none() && unit_id == p.base_unit_id {
+            qty_discount_price(conn, &item.product_id, base_qty).await?
+        } else {
+            None
+        };
+        // سعر الوحدة الكبيرة المخصص يسري على المنتج بلا متغيرات؛ غير ذلك سعر القطعة × المعامل،
+        // أو سعر خصم الكمية لو انطبق.
+        let unit_price = match (discounted_base_price, unit_price_override, &item.variant_id) {
+            (Some(d), _, _) => d,
+            (None, Some(o), None) => o,
+            (None, _, _) => unit_price_for(base_price, factor),
         };
         let gross = line_gross(unit_price, qty);
         let discount = discount_amount(gross, parse_discount(&item.discount)?)?;

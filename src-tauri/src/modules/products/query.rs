@@ -133,6 +133,13 @@ pub async fn get(pool: &SqlitePool, id: &str) -> Result<ProductDetail, AppError>
     .fetch_all(pool)
     .await?;
 
+    let qty_discounts = sqlx::query_as::<_, QtyDiscountDetail>(
+        "SELECT min_qty_milli, unit_price_minor FROM product_qty_discounts WHERE product_id = ?1 ORDER BY min_qty_milli",
+    )
+    .bind(id)
+    .fetch_all(pool)
+    .await?;
+
     Ok(ProductDetail {
         id: r.id,
         sku: r.sku,
@@ -157,6 +164,7 @@ pub async fn get(pool: &SqlitePool, id: &str) -> Result<ProductDetail, AppError>
         barcodes: barcodes.iter().filter(|(v, _)| v.is_none()).map(|(_, b)| b.clone()).collect(),
         variants,
         units,
+        qty_discounts,
     })
 }
 

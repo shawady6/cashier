@@ -42,6 +42,7 @@ pub const ALLOWED_KEYS: &[&str] = &[
     "sec_min_password",
     "sec_pin_enabled",
     "sec_manager_override",
+    "qty_discounts_enabled",
 ];
 
 #[derive(Debug, Serialize, sqlx::FromRow)]
@@ -180,7 +181,7 @@ async fn validate(pool: &SqlitePool, key: &str, value: &str) -> Result<(), AppEr
                 return Err(bad("أقل طول للباسورد من 6 إلى 32"));
             }
         }
-        "sec_pin_enabled" | "sec_manager_override" => {
+        "sec_pin_enabled" | "sec_manager_override" | "qty_discounts_enabled" => {
             if !["0", "1"].contains(&value) {
                 return Err(bad("القيمة يجب أن تكون 0 أو 1"));
             }

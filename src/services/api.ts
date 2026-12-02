@@ -103,6 +103,12 @@ export interface ProductUnitDetail {
   barcode: string | null;
 }
 
+export interface QtyDiscountDetail {
+  /** بالمليون */
+  minQtyMilli: number;
+  unitPriceMinor: number;
+}
+
 export interface ProductDetail {
   id: string;
   sku: string | null;
@@ -127,6 +133,8 @@ export interface ProductDetail {
   barcodes: string[];
   variants: VariantDetail[];
   units: ProductUnitDetail[];
+  /** مرتبة تصاعديًا حسب minQtyMilli */
+  qtyDiscounts: QtyDiscountDetail[];
 }
 
 /** الأرقام تُرسل كنصوص ويحلّلها Rust. */
@@ -161,6 +169,7 @@ export interface ProductInput {
     barcodes: string[];
   }[];
   units: { unitId: string; factor: string; isPurchaseUnit: boolean; isSaleUnit: boolean; salePrice?: string; purchasePrice?: string; barcode?: string }[];
+  qtyDiscounts: { minQty: string; unitPrice: string }[];
 }
 
 export interface SellUnit {

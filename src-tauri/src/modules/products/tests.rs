@@ -25,6 +25,7 @@ fn input(name: &str) -> ProductInput {
         barcodes: vec![],
         variants: vec![],
         units: vec![],
+        qty_discounts: vec![],
         margin_percent: None,
         buy_in_base: true,
         sell_in_base: true,

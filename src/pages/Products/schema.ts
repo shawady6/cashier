@@ -18,6 +18,11 @@ export const variantSchema = z.object({
   barcodes: z.array(z.string()),
 });
 
+export const qtyDiscountSchema = z.object({
+  minQty: num("الحد الأدنى للكمية"),
+  unitPrice: num("سعر الوحدة عند هذه الكمية"),
+});
+
 export const productSchema = z.object({
   nameAr: z.string().trim().min(1, "اسم المنتج بالعربية مطلوب"),
   nameEn: z.string(),
@@ -49,6 +54,7 @@ export const productSchema = z.object({
       barcode: z.string(),
     }),
   ),
+  qtyDiscounts: z.array(qtyDiscountSchema),
 });
 
 export type ProductFormValues = z.infer<typeof productSchema>;
@@ -74,4 +80,5 @@ export const emptyProduct = (baseUnitId: string): ProductFormValues => ({
   barcodes: [],
   variants: [],
   units: [],
+  qtyDiscounts: [],
 });

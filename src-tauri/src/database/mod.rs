@@ -154,7 +154,7 @@ mod tests {
             .fetch_one(&pool)
             .await
             .unwrap();
-        assert_eq!(n, 11);
+        assert_eq!(n, 12);
     }
 
     #[tokio::test]

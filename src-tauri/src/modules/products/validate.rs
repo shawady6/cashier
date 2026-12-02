@@ -7,7 +7,7 @@ use crate::app_core::money::{div_round, parse_minor, parse_percent_bp};
 use crate::app_core::quantity::parse_factor;
 use crate::app_core::text::ascii_digits;
 
-use super::model::{ProductInput, ProductUnitInput, VariantInput};
+use super::model::{ProductInput, ProductUnitInput, QtyDiscountInput, VariantInput};
 
 pub fn err<T>(msg: impl Into<String>) -> Result<T, AppError> {
     Err(AppError::Validation(msg.into()))
@@ -62,6 +62,11 @@ pub struct ParsedUnit<'a> {
     pub barcode: Option<String>,
 }
 
+pub struct ParsedQtyDiscount<'a> {
+    pub src: &'a QtyDiscountInput,
+    pub unit_price: i64,
+}
+
 pub struct Parsed<'a> {
     pub src: &'a ProductInput,
     pub name_ar: String,
@@ -74,6 +79,7 @@ pub struct Parsed<'a> {
     pub barcodes: Vec<String>,
     pub variants: Vec<ParsedVariant<'a>>,
     pub units: Vec<ParsedUnit<'a>>,
+    pub qty_discounts: Vec<ParsedQtyDiscount<'a>>,
 }
 
 /// قسمة صحيحة بتقريب لأعلى (للأرقام الموجبة). كل سعر قطعة محسوب يمر من هنا.
@@ -202,6 +208,15 @@ pub fn parse(input: &ProductInput) -> Result<Parsed<'_>, AppError> {
     if units.len() > 1 {
         return err("يسمح بوحدة كبيرة واحدة فقط لكل منتج");
     }
+
+    let mut qty_discounts = Vec::new();
+    for d in &input.qty_discounts {
+        let unit_price = parse_minor(&d.unit_price)?;
+        if unit_price < 0 {
+            return err("سعر خصم الكمية لا يمكن أن يكون سالبًا");
+        }
+        qty_discounts.push(ParsedQtyDiscount { src: d, unit_price });
+    }
     if units.iter().any(|u| u.barcode.is_some()) && !variants.is_empty() {
         return err("باركود الوحدة الكبيرة غير متاح للمنتجات ذات المتغيرات");
     }
@@ -286,6 +301,7 @@ pub fn parse(input: &ProductInput) -> Result<Parsed<'_>, AppError> {
         barcodes,
         variants,
         units,
+        qty_discounts,
     })
 }
 

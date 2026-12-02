@@ -13,7 +13,7 @@ pub fn base_input(name: &str, purchase: &str, sale: &str) -> ProductInput {
         id: None, sku: None, name_ar: name.into(), name_en: String::new(), category_id: None, brand_id: None,
         base_unit_id: PIECE.into(), purchase_price: purchase.into(), sale_price: sale.into(),
         min_stock_qty: "0".into(), is_weighted: false, track_expiry: false, is_active: true,
-        barcodes: vec![], variants: vec![], units: vec![],
+        barcodes: vec![], variants: vec![], units: vec![], qty_discounts: vec![],
         margin_percent: None, buy_in_base: true, sell_in_base: true, default_buy_big: false, default_sell_big: false,
     }
 }

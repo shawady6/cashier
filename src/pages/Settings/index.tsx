@@ -169,6 +169,19 @@ export default function SettingsPage() {
         <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
+            checked={settings.qty_discounts_enabled === "1"}
+            onChange={(e) =>
+              void save(
+                [["qty_discounts_enabled", e.target.checked ? "1" : "0"]],
+                "تم تحديث إعداد خصم الكمية",
+              )
+            }
+          />
+          تفعيل خصم الكمية (تدرّجات سعر حسب الكمية تُضبط من شاشة المنتج)
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
             checked={settings.require_cash_session === "1"}
             onChange={(e) =>
               void save([["require_cash_session", e.target.checked ? "1" : "0"]], "تم تحديث إعداد وردية الخزينة")

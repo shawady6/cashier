@@ -46,6 +46,9 @@ pub struct ProductInput {
     pub variants: Vec<VariantInput>,
     #[serde(default)]
     pub units: Vec<ProductUnitInput>,
+    /// تدرّجات خصم الكمية (اختيارية). تظهر وتُستخدم في الكاشير فقط لو الإعداد qty_discounts_enabled مفعّل.
+    #[serde(default)]
+    pub qty_discounts: Vec<QtyDiscountInput>,
 }
 
 fn zero() -> String {
@@ -53,6 +56,14 @@ fn zero() -> String {
 }
 fn yes() -> bool {
     true
+}
+
+/// تدرّج خصم كمية: من هذه الكمية (بالوحدة الأساسية) فأكثر، سعر الوحدة الأساسية يصبح unit_price.
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QtyDiscountInput {
+    pub min_qty: String,
+    pub unit_price: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -153,6 +164,15 @@ pub struct ProductDetail {
     pub barcodes: Vec<String>,
     pub variants: Vec<VariantDetail>,
     pub units: Vec<ProductUnitDetail>,
+    /// مرتبة تصاعديًا حسب minQtyMilli.
+    pub qty_discounts: Vec<QtyDiscountDetail>,
+}
+
+#[derive(Debug, Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct QtyDiscountDetail {
+    pub min_qty_milli: i64,
+    pub unit_price_minor: i64,
 }
 
 #[derive(Debug, Serialize)]

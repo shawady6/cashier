@@ -88,6 +88,19 @@ async fn save_in_tx(tx: &mut Tx<'_>, p: &Parsed<'_>, flags: &ProfileFlags) -> Re
     let Some((allows_decimal,)) = base else { return err("الوحدة الأساسية غير موجودة") };
     let min_stock = parse_qty(&src.min_stock_qty, allows_decimal)?;
 
+    // تدرّجات خصم الكمية: كميات صحيحة موجبة وفريدة بالوحدة الأساسية لهذا المنتج
+    let mut qty_discounts: Vec<(i64, i64)> = Vec::new(); // (min_qty_milli, unit_price_minor)
+    for d in &p.qty_discounts {
+        let min_qty = parse_qty(&d.src.min_qty, allows_decimal)?;
+        if min_qty <= 0 {
+            return err("الحد الأدنى لكمية خصم الكمية يجب أن يكون أكبر من صفر");
+        }
+        if qty_discounts.iter().any(|(q, _)| *q == min_qty) {
+            return err("لا يمكن تكرار نفس حد الكمية في تدرّجات خصم الكمية");
+        }
+        qty_discounts.push((min_qty, d.unit_price));
+    }
+
     if src.is_weighted && !allows_decimal {
         return err("المنتج الموزون يحتاج وحدة أساسية تقبل الكسور (مثل الكيلو)");
     }
@@ -333,6 +346,21 @@ async fn save_in_tx(tx: &mut Tx<'_>, p: &Parsed<'_>, flags: &ProfileFlags) -> Re
         if let Some(b) = &u.barcode {
             insert_barcode(tx, &product_id, None, Some(&u.src.unit_id), b).await?;
         }
+    }
+
+    // تدرّجات خصم الكمية: استبدال كامل
+    sqlx::query("DELETE FROM product_qty_discounts WHERE product_id = ?1")
+        .bind(&product_id)
+        .execute(&mut **tx)
+        .await?;
+    for (min_qty_milli, unit_price_minor) in &qty_discounts {
+        sqlx::query("INSERT INTO product_qty_discounts (id, product_id, min_qty_milli, unit_price_minor) VALUES (?1,?2,?3,?4)")
+            .bind(Uuid::new_v4().to_string())
+            .bind(&product_id)
+            .bind(min_qty_milli)
+            .bind(unit_price_minor)
+            .execute(&mut **tx)
+            .await?;
     }
 
     Ok(product_id)

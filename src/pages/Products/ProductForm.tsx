@@ -13,6 +13,7 @@ import {
   type ProductInput,
   type Unit,
 } from "../../services/api";
+import { useSettingsStore } from "../../store/settingsStore";
 import BarcodeInput from "./BarcodeInput";
 import ImageField from "./ImageField";
 import { emptyProduct, productSchema, type ProductFormValues } from "./schema";
@@ -53,6 +54,8 @@ export default function ProductForm({ productId, profile, categories, brands, un
 
   const variants = useFieldArray({ control, name: "variants" });
   const extraUnits = useFieldArray({ control, name: "units" });
+  const qtyDiscounts = useFieldArray({ control, name: "qtyDiscounts" });
+  const qtyDiscountsEnabled = useSettingsStore((s) => s.settings.qty_discounts_enabled) === "1";
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(!!productId);
   const [image, setImage] = useState<string | null>(null);
@@ -111,6 +114,10 @@ export default function ProductForm({ productId, profile, categories, brands, un
             purchasePrice: u.purchasePriceMinor == null ? "" : minorToInput(u.purchasePriceMinor),
             barcode: u.barcode ?? "",
           })),
+          qtyDiscounts: p.qtyDiscounts.map((d) => ({
+            minQty: milliToInput(d.minQtyMilli),
+            unitPrice: minorToInput(d.unitPriceMinor),
+          })),
         });
         setEditPiece(p.priceSource === "manual");
         if (p.hasImage) setImage(await api.getProductImage(productId));
@@ -149,6 +156,7 @@ export default function ProductForm({ productId, profile, categories, brands, un
       barcodes: v.barcodes,
       variants: v.variants.map((x) => ({ ...x, sku: x.sku.trim() || null })),
       units: v.units,
+      qtyDiscounts: v.qtyDiscounts,
     };
     try {
       const id = await api.saveProduct(input);
@@ -389,6 +397,40 @@ export default function ProductForm({ productId, profile, categories, brands, un
           )}
         </div>
       </section>
+
+      {qtyDiscountsEnabled && (
+        <section className={sectionClass}>
+          <div className="flex items-center justify-between">
+            <h4 className="font-semibold">خصم الكمية (تدرّجات سعر حسب الكمية)</h4>
+            <button
+              type="button"
+              className={btnGhost}
+              onClick={() => qtyDiscounts.append({ minQty: "", unitPrice: "" })}
+            >
+              <Plus size={14} /> إضافة تدرّج
+            </button>
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            يُطبَّق فقط عند البيع بـ {baseName} (الوحدة الأساسية) بدون متغير. أكبر حد كمية ≤ الكمية المباعة هو الذي يُستخدم.
+          </p>
+          {qtyDiscounts.fields.length === 0 && (
+            <p className="text-sm text-slate-500 dark:text-slate-400">لا توجد تدرّجات مُضافة لهذا المنتج.</p>
+          )}
+          {qtyDiscounts.fields.map((f, i) => (
+            <div key={f.id} className="grid items-end gap-3 md:grid-cols-[1fr_1fr_auto]">
+              <Field label={`من كمية (${baseName})`} error={errors.qtyDiscounts?.[i]?.minQty?.message}>
+                <input inputMode="decimal" className={inputClass} {...register(`qtyDiscounts.${i}.minQty`)} />
+              </Field>
+              <Field label={`سعر ${baseName} عند هذه الكمية`} error={errors.qtyDiscounts?.[i]?.unitPrice?.message}>
+                <input inputMode="decimal" className={inputClass} {...register(`qtyDiscounts.${i}.unitPrice`)} />
+              </Field>
+              <button type="button" className={`${btnGhost} text-red-600`} onClick={() => qtyDiscounts.remove(i)}>
+                <Trash2 size={14} /> إزالة
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
 
       <section className={sectionClass}>
         <h4 className="font-semibold">الباركود</h4>

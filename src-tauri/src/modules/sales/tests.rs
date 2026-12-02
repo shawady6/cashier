@@ -222,6 +222,33 @@ async fn price_comes_from_database_after_price_update() {
 }
 
 #[tokio::test]
+async fn qty_discount_applies_only_when_enabled_and_threshold_reached() {
+    let pool = memory_pool().await;
+    let p = product(&pool, "صابون", "1", "10").await; // سعر القطعة العادي 10 جنيه
+    stock(&pool, &p, "100", "1").await;
+
+    let mut edit = base_input("صابون", "1", "10");
+    edit.id = Some(p.clone());
+    edit.qty_discounts = vec![crate::modules::products::QtyDiscountInput { min_qty: "5".into(), unit_price: "8".into() }];
+    crate::modules::products::save(&pool, &edit).await.unwrap();
+
+    // الإعداد مغلق افتراضيًا: السعر العادي حتى مع كمية كبيرة
+    let q = price_cart(&pool, &cart(vec![item(&p, "6")], vec![])).await.unwrap();
+    assert_eq!(q.lines[0].unit_price, 1000);
+
+    settings::set(&pool, "qty_discounts_enabled", "1").await.unwrap();
+
+    // أقل من الحد: السعر العادي
+    let q = price_cart(&pool, &cart(vec![item(&p, "4")], vec![])).await.unwrap();
+    assert_eq!(q.lines[0].unit_price, 1000);
+
+    // وصل للحد: السعر المخفّض
+    let q = price_cart(&pool, &cart(vec![item(&p, "5")], vec![])).await.unwrap();
+    assert_eq!(q.lines[0].unit_price, 800);
+    assert_eq!(q.total, 4000);
+}
+
+#[tokio::test]
 async fn invoices_are_immutable_and_keep_historical_snapshot() {
     let pool = memory_pool().await;
     let p = product(&pool, "اسم قديم", "1", "10").await;
