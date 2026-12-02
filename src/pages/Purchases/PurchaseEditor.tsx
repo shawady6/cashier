@@ -7,7 +7,7 @@ import { btnGhost, btnPrimary, inputClass } from "../../components/ui";
 import { buildChoices, lineForChoice, type UnitChoice, type UnitLineState } from "../../lib/bigUnit";
 import { minorToInput, milliToInput } from "../../lib/format";
 import UnitLineFields from "../../components/UnitLineFields";
-import { api, type ProductDetail, type Sellable, type Supplier, type Unit, type Warehouse } from "../../services/api";
+import { api, type LowStockRow, type ProductDetail, type Sellable, type Supplier, type Unit, type Warehouse } from "../../services/api";
 
 interface Line {
   key: string;
@@ -21,7 +21,18 @@ interface Line {
 let lineCounter = 0;
 
 /** مسودة فاتورة شراء. الحسابات (الإجماليات والخصم) في Rust عند الحفظ والعرض. */
-export default function PurchaseEditor({ id, onClose, onSaved }: { id: string | null; onClose: () => void; onSaved: (id: string, receiveNow: boolean) => void }) {
+export default function PurchaseEditor({
+  id,
+  initialLowStock,
+  onClose,
+  onSaved,
+}: {
+  id: string | null;
+  /** أصناف ناقصة تُضاف تلقائيًا كأسطر ابتدائية (كمية مقترحة = حد إعادة الطلب − الرصيد الحالي) عند فتح مسودة جديدة. */
+  initialLowStock?: LowStockRow[];
+  onClose: () => void;
+  onSaved: (id: string, receiveNow: boolean) => void;
+}) {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [supplierId, setSupplierId] = useState("");
@@ -83,6 +94,35 @@ export default function PurchaseEditor({ id, onClose, onSaved }: { id: string | 
         setError(String(e));
       }
     })();
+  }, [id]);
+
+  useEffect(() => {
+    if (id || !initialLowStock || initialLowStock.length === 0) return;
+    (async () => {
+      try {
+        const allUnits = await api.listUnits();
+        setUnits(allUnits);
+        const built: Line[] = [];
+        for (const row of initialLowStock) {
+          const det = await api.getProduct(row.productId);
+          const choices = buildChoices(det, allUnits, null, true);
+          const base = choices.find((c) => c.isBase) ?? choices[0];
+          if (!base) continue;
+          const neededMilli = Math.max(row.minStockQtyMilli - row.stockQtyMilli, 0);
+          const qty = milliToInput(neededMilli > 0 ? neededMilli : row.minStockQtyMilli || 1000);
+          built.push({
+            key: `l${lineCounter++}`, productId: row.productId, variantId: null,
+            name: row.nameAr, choices, state: lineForChoice(base, qty),
+          });
+        }
+        setLines(built);
+        setDirty(true);
+      } catch (e) {
+        setError(String(e));
+      }
+    })();
+    // تُستهلك مرة واحدة فقط عند فتح مسودة جديدة من رابط الأصناف الناقصة.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   async function save(receiveNow: boolean) {

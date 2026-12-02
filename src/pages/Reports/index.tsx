@@ -1,5 +1,6 @@
 import { Download } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import Alert from "../../components/Alert";
 import PageHeader from "../../components/PageHeader";
 import StatCard from "../../components/StatCard";
@@ -60,6 +61,7 @@ const Empty = ({ cols }: { cols: number }) => <tr><td colSpan={cols} className="
 const profitClass = (v: number) => (v < 0 ? "text-red-600" : "text-teal-700 dark:text-teal-300");
 
 export default function ReportsPage() {
+  const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>("sales");
   const [preset, setPreset] = useState<Preset>("today");
   const [range, setRange] = useState<DateRange>(presetRange("today"));
@@ -396,7 +398,12 @@ export default function ReportsPage() {
             </tbody>
           </Table>
 
-          <h3 className="font-semibold">الأصناف تحت حد إعادة الطلب{low ? ` (${low.length.toLocaleString("en-US")})` : ""}</h3>
+          <div className="flex items-center justify-between">
+            <h3 className="font-semibold">الأصناف تحت حد إعادة الطلب{low ? ` (${low.length.toLocaleString("en-US")})` : ""}</h3>
+            {low && low.length > 0 && (
+              <button className={btnGhost} onClick={() => navigate("/purchases", { state: { lowStock: low } })}>إنشاء مسودة شراء لهذه الأصناف</button>
+            )}
+          </div>
           <Table>
             <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40"><tr><th className={th}>الصنف</th><th className={th}>الرصيد الحالي</th><th className={th}>حد إعادة الطلب</th></tr></thead>
             <tbody>

@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import Alert from "../../components/Alert";
 import { cardClass, inputClass } from "../../components/ui";
 import { formatMoney, formatQty } from "../../lib/format";
 import { api, type BalancesReport, type LowStockRow, type Warehouse } from "../../services/api";
 
 export default function BalancesTab({ initialLowOnly = false }: { initialLowOnly?: boolean }) {
+  const navigate = useNavigate();
   const [wh, setWh] = useState<Warehouse[]>([]);
   const [warehouseId, setWarehouseId] = useState("");
   const [query, setQuery] = useState("");
@@ -38,6 +40,9 @@ export default function BalancesTab({ initialLowOnly = false }: { initialLowOnly
           <span>{low.length.toLocaleString("en-US")} صنف وصل للحد الأدنى أو أقل.</span>
           <button type="button" className="ms-3 font-semibold underline" onClick={() => setLowOnly((v) => !v)}>
             {lowOnly ? "عرض كل الأرصدة" : "اعرض الناقص فقط"}
+          </button>
+          <button type="button" className="ms-3 font-semibold underline" onClick={() => navigate("/purchases", { state: { lowStock: low } })}>
+            إنشاء مسودة شراء لهذه الأصناف
           </button>
         </Alert>
       )}

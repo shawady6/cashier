@@ -1,17 +1,20 @@
 import { Eye, Pencil, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import Alert from "../../components/Alert";
 import PageHeader from "../../components/PageHeader";
 import IconBtn, { IconBtnRow } from "../../components/IconBtn";
 import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
 import { formatMoney } from "../../lib/format";
-import { api, type PurchaseRow } from "../../services/api";
+import { api, type LowStockRow, type PurchaseRow } from "../../services/api";
 import PurchaseEditor from "./PurchaseEditor";
 import PurchaseView from "./PurchaseView";
 
 export const statusLabel: Record<string, string> = { draft: "مسودة", received: "مستلمة", cancelled: "ملغاة" };
 
 export default function PurchasesPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [rows, setRows] = useState<PurchaseRow[]>([]);
   const [status, setStatus] = useState("");
   const [query, setQuery] = useState("");
@@ -19,6 +22,16 @@ export default function PurchasesPage() {
   const [viewing, setViewing] = useState<{ id: string; confirm: boolean } | null>(null);
   const [pending, setPending] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  // أصناف ناقصة جاية من رابط "إنشاء مسودة شراء" في المخزون/التقارير — تُستهلك مرة واحدة فقط.
+  const [lowStockDraft] = useState<LowStockRow[] | undefined>((location.state as { lowStock?: LowStockRow[] } | null)?.lowStock);
+
+  useEffect(() => {
+    if (lowStockDraft && lowStockDraft.length > 0) {
+      setEditing(null);
+      navigate(location.pathname, { replace: true, state: null });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const load = useCallback(() => {
     api.listPurchases({ status: status || undefined, query: query || undefined }).then(setRows).catch((e) => setError(String(e)));
@@ -81,7 +94,12 @@ export default function PurchasesPage() {
         </table>
       </div>
       {editing !== undefined && (
-        <PurchaseEditor id={editing} onClose={() => setEditing(undefined)} onSaved={(id, receiveNow) => { setEditing(undefined); load(); if (receiveNow) setViewing({ id, confirm: true }); }} />
+        <PurchaseEditor
+          id={editing}
+          initialLowStock={editing === null ? lowStockDraft : undefined}
+          onClose={() => setEditing(undefined)}
+          onSaved={(id, receiveNow) => { setEditing(undefined); load(); if (receiveNow) setViewing({ id, confirm: true }); }}
+        />
       )}
       {viewing && <PurchaseView id={viewing.id} startConfirm={viewing.confirm} onClose={() => { setViewing(null); load(); }} />}
     </div>
