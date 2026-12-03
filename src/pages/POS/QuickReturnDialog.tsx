@@ -16,7 +16,7 @@ export default function QuickReturnDialog({
   onDone,
 }: {
   onClose: () => void;
-  onDone: (refund: number, no: string) => void;
+  onDone: (cashRefund: number, credit: number, no: string) => void;
 }) {
   const [query, setQuery] = useState("");
   const [rows, setRows] = useState<SaleListItem[]>([]);
@@ -61,7 +61,7 @@ export default function QuickReturnDialog({
       <ReturnDialog
         sale={selected}
         onClose={() => setSelected(null)}
-        onDone={(refund, no) => onDone(refund, no)}
+        onDone={(cashRefund, credit, no) => onDone(cashRefund, credit, no)}
       />
     );
   }

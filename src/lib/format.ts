@@ -12,6 +12,21 @@ export function formatQty(milli: number): string {
   return qty.format(milli / 1000);
 }
 
+/**
+ * تنسيق تاريخ/وقت قادم من Rust (ISO-8601 بتوقيت UTC) بالتوقيت المحلي للجهاز.
+ * ممنوع قطع النص (slice) على التاريخ الخام مباشرة — ده بيعرض UTC بدل المحلي.
+ */
+export function formatDateTime(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleString("en-US", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 /** نص صالح للإدخال (لاتيني) من قروش، لتعبئة حقول التعديل فقط. */
 export function minorToInput(minor: number): string {
   const whole = Math.trunc(minor / 100);

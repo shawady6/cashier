@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
 import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
-import { formatMoney } from "../../lib/format";
+import { formatDateTime, formatMoney } from "../../lib/format";
 import { api, type SessionSummary } from "../../services/api";
 
 function Row({ label, value, strong }: { label: string; value: number; strong?: boolean }) {
@@ -73,7 +73,7 @@ export default function SessionTab() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           <div className={`${cardClass} space-y-3 p-4`}>
-            <div className="font-semibold">الوردية الحالية <span className="text-xs text-slate-400" dir="ltr">{cur.openedAt.slice(0, 16).replace("T", " ")}</span></div>
+            <div className="font-semibold">الوردية الحالية <span className="text-xs text-slate-400" dir="ltr">{formatDateTime(cur.openedAt)}</span></div>
             <Breakdown s={cur} />
           </div>
           <div className="space-y-4">
@@ -103,8 +103,8 @@ export default function SessionTab() {
             <tbody>
               {history.map((s) => (
                 <tr key={s.id} className="border-t border-slate-100 dark:border-slate-700">
-                  <td className="p-3 text-end" dir="ltr">{s.openedAt.slice(0, 16).replace("T", " ")}</td>
-                  <td className="p-3 text-end" dir="ltr">{s.closedAt?.slice(0, 16).replace("T", " ")}</td>
+                  <td className="p-3 text-end" dir="ltr">{formatDateTime(s.openedAt)}</td>
+                  <td className="p-3 text-end" dir="ltr">{s.closedAt ? formatDateTime(s.closedAt) : ""}</td>
                   <td className="p-3">{formatMoney(s.expectedCashMinor)}</td>
                   <td className="p-3">{formatMoney(s.countedCashMinor ?? 0)}</td>
                   <td className={`p-3 font-semibold ${s.differenceMinor ? "text-red-600" : ""}`}>{formatMoney(s.differenceMinor ?? 0)}</td>

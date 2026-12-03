@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
 import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
-import { formatMoney } from "../../lib/format";
+import { formatDateTime, formatMoney } from "../../lib/format";
 import { api, type ExpenseCategory, type ExpenseReport } from "../../services/api";
 
 export default function ExpensesTab() {
@@ -57,7 +57,7 @@ export default function ExpensesTab() {
             {(report?.rows ?? []).length === 0 && <tr><td colSpan={6} className="p-6 text-center text-slate-400">لا توجد مصروفات.</td></tr>}
             {(report?.rows ?? []).map((r) => (
               <tr key={r.id} className={`border-t border-slate-100 dark:border-slate-700 ${r.voidedAt ? "text-slate-400 line-through" : ""}`}>
-                <td className="p-3 text-end" dir="ltr">{r.createdAt.slice(0, 16).replace("T", " ")}</td>
+                <td className="p-3 text-end" dir="ltr">{formatDateTime(r.createdAt)}</td>
                 <td className="p-3">{r.categoryName}</td>
                 <td className="p-3">{r.description}{r.voidReason ? ` (ملغي: ${r.voidReason})` : ""}</td>
                 <td className="p-3">{r.method === "cash" ? "نقدي" : "كارت"}</td>

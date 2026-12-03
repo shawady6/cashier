@@ -2,6 +2,7 @@ import { Lock, LogOut, Moon, Sun } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { navItems, applyNavOrder } from "../app/navigation";
+import ErrorBoundary from "../components/ErrorBoundary";
 import { useAuthStore } from "../store/authStore";
 import { useSettingsStore } from "../store/settingsStore";
 import { usePrefsStore } from "../store/prefsStore";
@@ -101,7 +102,9 @@ export default function MainLayout() {
           </div>
         </header>
         <main className="flex-1 overflow-y-auto p-6">
-          <Outlet />
+          <ErrorBoundary resetKey={pathname} fullScreen={false}>
+            <Outlet />
+          </ErrorBoundary>
         </main>
       </div>
     </div>

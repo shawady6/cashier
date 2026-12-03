@@ -131,9 +131,28 @@ async fn return_on_credit_sale_reduces_debt_first() {
     // إرجاع 3 = 45: 40 تُخصم من الدين و5 تُردّ نقدًا
     let ret = sales::create_return(&pool, &ReturnInput { sale_id: r.sale_id.clone(), items: vec![ReturnItemInput { sale_item_id: item, qty: "3".into() }], reason: String::new(), refund_method: "cash".into() }).await.unwrap();
     assert_eq!(ret.refund, 4500);
+    // الحقلان المعروضان للواجهة يجب أن يعكسا الكاش الفعلي وليس إجمالي المرتجع
+    assert_eq!(ret.credit, 4000);
+    assert_eq!(ret.cash_refund, 500);
     assert_eq!(scalar(&pool, "SELECT credit_minor FROM sales_returns").await, 4000);
     assert_eq!(scalar(&pool, "SELECT amount_minor FROM cash_transactions WHERE kind='sale_return'").await, -500);
     assert_eq!(customers::list(&pool).await.unwrap()[0].balance_minor, 0);
+}
+
+#[tokio::test]
+async fn return_fully_absorbed_by_debt_refunds_no_cash() {
+    let (pool, p) = setup().await;
+    let c = customer(&pool, "منى", "").await;
+    // 4 × 15 = 60، مدفوع 0 → دين 60 بالكامل
+    let r = sales::checkout(&pool, &cart(&p, "4", "", Some(&c))).await.unwrap();
+    let item: String = sqlx::query_scalar("SELECT id FROM sale_items").fetch_one(&pool).await.unwrap();
+    // إرجاع 2 = 30: أقل من الدين بالكامل، فتُخصم 30 من الدين ولا يُردّ أي كاش
+    let ret = sales::create_return(&pool, &ReturnInput { sale_id: r.sale_id.clone(), items: vec![ReturnItemInput { sale_item_id: item, qty: "2".into() }], reason: String::new(), refund_method: "cash".into() }).await.unwrap();
+    assert_eq!(ret.refund, 3000);
+    assert_eq!(ret.credit, 3000);
+    assert_eq!(ret.cash_refund, 0);
+    assert_eq!(scalar(&pool, "SELECT COUNT(*) FROM cash_transactions WHERE kind='sale_return'").await, 0);
+    assert_eq!(customers::list(&pool).await.unwrap()[0].balance_minor, 3000);
 }
 
 #[tokio::test]

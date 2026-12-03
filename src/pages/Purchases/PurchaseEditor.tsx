@@ -1,11 +1,11 @@
 import { Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Alert from "../../components/Alert";
 import ItemPicker from "../../components/ItemPicker";
 import Modal from "../../components/Modal";
 import { btnGhost, btnPrimary, inputClass } from "../../components/ui";
-import { buildChoices, lineForChoice, type UnitChoice, type UnitLineState } from "../../lib/bigUnit";
-import { minorToInput, milliToInput } from "../../lib/format";
+import { buildChoices, lineForChoice, toNum, type UnitChoice, type UnitLineState } from "../../lib/bigUnit";
+import { formatMoney, minorToInput, milliToInput } from "../../lib/format";
 import UnitLineFields from "../../components/UnitLineFields";
 import { api, type LowStockRow, type ProductDetail, type Sellable, type Supplier, type Unit, type Warehouse } from "../../services/api";
 
@@ -56,7 +56,7 @@ export default function PurchaseEditor({
         const aw = w.filter((x) => x.isActive);
         setSuppliers(as);
         setWarehouses(aw);
-        setSupplierId(as[0]?.id ?? "");
+        // المورد لا يُختار تلقائيًا أبدًا — لازم اختيار صريح لتفادي تسجيل الفاتورة على مورد غلط.
         setWarehouseId(aw.find((x) => x.isDefault)?.id ?? aw[0]?.id ?? "");
         if (id) {
           const d = await api.getPurchase(id);
@@ -125,6 +125,18 @@ export default function PurchaseEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
+  // إجمالي تقديري للعرض فقط — الحساب الحاكم والمعتمد يتم في Rust عند الحفظ.
+  const estimatedTotalMinor = useMemo(() => {
+    const subtotal = lines.reduce((s, l) => {
+      const qty = toNum(l.state.qty);
+      const cost = toNum(l.state.cost);
+      return s + (Number.isFinite(qty) && Number.isFinite(cost) ? qty * cost : 0);
+    }, 0);
+    const dv = toNum(discValue);
+    const discount = Number.isFinite(dv) && dv > 0 ? (discKind === "percent" ? (subtotal * dv) / 100 : dv) : 0;
+    return Math.round(Math.max(0, subtotal - discount) * 100);
+  }, [lines, discKind, discValue]);
+
   async function save(receiveNow: boolean) {
     setBusy(true);
     setError(null);
@@ -182,7 +194,9 @@ export default function PurchaseEditor({
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="text-sm">المورد
             <select className={`${inputClass} mt-1`} value={supplierId} onChange={(e) => { setSupplierId(e.target.value); setDirty(true); }}>
-              {suppliers.length === 0 && <option value="">أضف موردًا أولًا</option>}
+              {suppliers.length === 0
+                ? <option value="">أضف موردًا أولًا</option>
+                : <option value="">— اختر المورد —</option>}
               {suppliers.map((s) => <option key={s.id} value={s.id}>{s.nameAr}</option>)}
             </select>
           </label>
@@ -226,6 +240,11 @@ export default function PurchaseEditor({
             <input className={`${inputClass} mt-1`} value={note} onChange={(e) => { setNote(e.target.value); setDirty(true); }} />
           </label>
         </div>
+        {lines.length > 0 && (
+          <p className="text-end text-sm text-slate-600 dark:text-slate-300">
+            الإجمالي التقديري: <strong className="text-base">{formatMoney(estimatedTotalMinor)}</strong>
+          </p>
+        )}
         <div className="flex justify-end gap-2">
           <button className={btnGhost} onClick={close}>إلغاء</button>
           <button className={btnGhost} disabled={busy || !supplierId || lines.length === 0} onClick={() => void save(false)}>حفظ كمسودة</button>

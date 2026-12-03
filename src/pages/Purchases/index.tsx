@@ -22,6 +22,7 @@ export default function PurchasesPage() {
   const [viewing, setViewing] = useState<{ id: string; confirm: boolean } | null>(null);
   const [pending, setPending] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [onlyOutstanding, setOnlyOutstanding] = useState(false);
   // أصناف ناقصة جاية من رابط "إنشاء مسودة شراء" في المخزون/التقارير — تُستهلك مرة واحدة فقط.
   const [lowStockDraft] = useState<LowStockRow[] | undefined>((location.state as { lowStock?: LowStockRow[] } | null)?.lowStock);
 
@@ -38,6 +39,11 @@ export default function PurchasesPage() {
     api.listPurchases({ status: "draft" }).then((r) => setPending(r.length)).catch(() => setPending(0));
   }, [status, query]);
   useEffect(load, [load]);
+
+  const outstandingOf = (p: PurchaseRow) =>
+    p.status === "cancelled" ? 0 : Math.max(0, p.totalMinor - p.paidMinor - p.returnedMinor);
+  const visibleRows = onlyOutstanding ? rows.filter((p) => outstandingOf(p) > 0) : rows;
+  const totalOutstanding = rows.reduce((s, p) => s + outstandingOf(p), 0);
 
   return (
     <div className="max-w-6xl">
@@ -56,40 +62,67 @@ export default function PurchasesPage() {
           {Object.entries(statusLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
         <input className={`${inputClass} max-w-xs`} placeholder="بحث برقم الفاتورة أو المورد" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <button
+          type="button"
+          className={onlyOutstanding ? btnPrimary : btnGhost}
+          onClick={() => setOnlyOutstanding((v) => !v)}
+        >
+          عليها متبقي{onlyOutstanding ? " (الكل)" : ""}
+        </button>
       </div>
+      {totalOutstanding > 0 && (
+        <p className="mb-2 text-sm text-slate-600 dark:text-slate-300">
+          إجمالي المتبقي لكل الموردين: <strong className="text-red-700 dark:text-red-400">{formatMoney(totalOutstanding)}</strong>
+        </p>
+      )}
       <div className={`${cardClass} overflow-x-auto`}>
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40">
             <tr>
               <th className="p-3 text-start">الرقم</th><th className="p-3 text-start">المورد</th><th className="p-3 text-start">فاتورة المورد</th>
-              <th className="p-3 text-start">الحالة</th><th className="p-3 text-start">الإجمالي</th><th className="p-3 text-start">المدفوع</th><th className="p-3 text-start">المرتجع</th><th />
+              <th className="p-3 text-start">الحالة</th><th className="p-3 text-start">الإجمالي</th><th className="p-3 text-start">المدفوع</th>
+              <th className="p-3 text-start">المتبقي</th><th className="p-3 text-start">المرتجع</th><th />
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 && <tr><td colSpan={8} className="p-6 text-center text-slate-400">لا توجد فواتير شراء.</td></tr>}
-            {rows.map((p) => (
-              <tr key={p.id} className="border-t border-slate-100 dark:border-slate-700">
-                <td className="p-3 text-end" dir="ltr">{p.purchaseNo}</td><td className="p-3">{p.supplierName}</td><td className="p-3">{p.supplierInvoiceNo}</td>
-                <td className="p-3">
-                  {p.status === "draft"
-                    ? <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">مسودة — لم تُضف للمخزن</span>
-                    : statusLabel[p.status] ?? p.status}
-                </td><td className="p-3">{formatMoney(p.totalMinor)}</td>
-                <td className="p-3">{formatMoney(p.paidMinor)}</td><td className="p-3">{formatMoney(p.returnedMinor)}</td>
-                <td className="p-3 text-end">
-                  {p.status === "draft" ? (
-                    <IconBtnRow>
-                      <IconBtn label="تعديل" onClick={() => setEditing(p.id)}><Pencil size={16} /></IconBtn>
-                      <button className={btnPrimary} onClick={() => setViewing({ id: p.id, confirm: true })}>استلام</button>
-                    </IconBtnRow>
-                  ) : (
-                    <IconBtnRow>
-                      <IconBtn label="عرض" onClick={() => setViewing({ id: p.id, confirm: false })}><Eye size={16} /></IconBtn>
-                    </IconBtnRow>
-                  )}
-                </td>
-              </tr>
-            ))}
+            {visibleRows.length === 0 && <tr><td colSpan={9} className="p-6 text-center text-slate-400">لا توجد فواتير شراء.</td></tr>}
+            {visibleRows.map((p) => {
+              const outstanding = outstandingOf(p);
+              return (
+                <tr key={p.id} className="border-t border-slate-100 dark:border-slate-700">
+                  <td className="p-3 text-end" dir="ltr">{p.purchaseNo}</td><td className="p-3">{p.supplierName}</td><td className="p-3">{p.supplierInvoiceNo}</td>
+                  <td className="p-3">
+                    {p.status === "draft"
+                      ? <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">مسودة — لم تُضف للمخزن</span>
+                      : statusLabel[p.status] ?? p.status}
+                  </td><td className="p-3">{formatMoney(p.totalMinor)}</td>
+                  <td className="p-3">{formatMoney(p.paidMinor)}</td>
+                  <td className="p-3">
+                    {outstanding > 0 ? (
+                      <span className="font-semibold text-red-700 dark:text-red-400">{formatMoney(outstanding)}</span>
+                    ) : (
+                      <span className="text-emerald-700 dark:text-emerald-400">مسدّدة</span>
+                    )}
+                  </td>
+                  <td className="p-3">{formatMoney(p.returnedMinor)}</td>
+                  <td className="p-3 text-end">
+                    {p.status === "draft" ? (
+                      <IconBtnRow>
+                        <IconBtn label="تعديل" onClick={() => setEditing(p.id)}><Pencil size={16} /></IconBtn>
+                        <button className={btnPrimary} onClick={() => setViewing({ id: p.id, confirm: true })}>استلام</button>
+                      </IconBtnRow>
+                    ) : (
+                      <IconBtnRow>
+                        <IconBtn label="عرض" onClick={() => setViewing({ id: p.id, confirm: false })}><Eye size={16} /></IconBtn>
+                        {outstanding > 0 && (
+                          <button className={btnPrimary} onClick={() => setViewing({ id: p.id, confirm: false })}>دفع</button>
+                        )}
+                      </IconBtnRow>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

@@ -159,5 +159,5 @@ async fn create_in_tx(conn: &mut SqliteConnection, input: &ReturnInput, user: Op
         finance::record_tx(conn, "sale_return", &input.refund_method, -cash_refund, "sales_return", &return_id).await?;
     }
 
-    Ok(ReturnResult { return_id, return_no, refund: refund_total })
+    Ok(ReturnResult { return_id, return_no, refund: refund_total, credit, cash_refund })
 }

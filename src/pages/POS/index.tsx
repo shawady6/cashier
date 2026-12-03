@@ -279,9 +279,16 @@ export default function PosPage() {
       {dialog === "quickReturn" && (
         <QuickReturnDialog
           onClose={() => { setDialog(null); focusSearch(); }}
-          onDone={(refund, no) => {
+          onDone={(cashRefund, credit, no) => {
             setDialog(null);
-            notify(`تم تسجيل المرتجع ${no} بمبلغ ${formatMoney(refund)}`, "ok");
+            notify(
+              credit > 0
+                ? cashRefund > 0
+                  ? `تم تسجيل المرتجع ${no}: ${formatMoney(credit)} خُصمت من مديونية العميل، والكاش المردود فعليًا ${formatMoney(cashRefund)}`
+                  : `تم تسجيل المرتجع ${no}: كامل القيمة (${formatMoney(credit)}) خُصمت من مديونية العميل — لا يُردّ أي كاش`
+                : `تم تسجيل المرتجع ${no} بمبلغ ${formatMoney(cashRefund)} نقدًا/كارت`,
+              "ok",
+            );
             focusSearch();
           }}
         />

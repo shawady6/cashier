@@ -8,7 +8,7 @@ import ApprovalDialog from "../../components/ApprovalDialog";
 import { api, type OverrideInput, type SaleDetail } from "../../services/api";
 
 /** المرتجع يُنشئ سجلات عكسية جديدة ولا يعدّل الفاتورة. المبلغ المسترد يحسبه Rust. */
-export default function ReturnDialog({ sale, onDone, onClose }: { sale: SaleDetail; onDone: (refund: number, no: string) => void; onClose: () => void }) {
+export default function ReturnDialog({ sale, onDone, onClose }: { sale: SaleDetail; onDone: (cashRefund: number, credit: number, no: string) => void; onClose: () => void }) {
   const [qtys, setQtys] = useState<Record<string, string>>({});
   const [method, setMethod] = useState<"cash" | "card">("cash");
   const [reason, setReason] = useState("");
@@ -23,7 +23,7 @@ export default function ReturnDialog({ sale, onDone, onClose }: { sale: SaleDeta
     setError(null);
     try {
       const r = await api.createSalesReturn({ saleId: sale.id, items, reason, refundMethod: method }, approval);
-      onDone(r.refund, r.returnNo);
+      onDone(r.cashRefund, r.credit, r.returnNo);
     } catch (e) {
       const m = String(e);
       if (!approval && m.includes("موافقة مدير")) setNeedApproval(m);

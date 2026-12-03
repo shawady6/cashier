@@ -4,7 +4,7 @@ import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
 import IconBtn, { IconBtnRow } from "../../components/IconBtn";
 import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
-import { formatQty, milliToInput } from "../../lib/format";
+import { formatDateTime, formatQty, milliToInput } from "../../lib/format";
 import { api, type CountDetail, type CountRow, type Warehouse } from "../../services/api";
 
 const statusLabel: Record<string, string> = { open: "مفتوح", finalized: "معتمد", cancelled: "ملغي" };
@@ -77,7 +77,7 @@ export default function CountsTab() {
               <tr key={c.id} className="border-t border-slate-100 dark:border-slate-700">
                 <td className="p-3 text-end" dir="ltr">{c.countNo}</td><td className="p-3">{c.warehouseName}</td>
                 <td className="p-3">{statusLabel[c.status] ?? c.status}</td><td className="p-3">{c.itemCount}</td>
-                <td className="p-3 text-end" dir="ltr">{c.createdAt.slice(0, 16).replace("T", " ")}</td>
+                <td className="p-3 text-end" dir="ltr">{formatDateTime(c.createdAt)}</td>
                 <td className="p-3 text-end">
                   <IconBtnRow>
                     <IconBtn label={c.status === "open" ? "متابعة الجرد" : "عرض"} onClick={() => openCount(c.id)}>

@@ -577,7 +577,7 @@ export const api = {
     invoke<SaleListItem[]>("list_sales", { filter }),
   getSale: (id: string) => invoke<SaleDetail>("get_sale", { id }),
   createSalesReturn: (input: ReturnInput, approval?: OverrideInput | null) =>
-    invoke<{ returnId: string; returnNo: string; refund: number }>("create_sales_return", { input, approval: approval ?? null }),
+    invoke<{ returnId: string; returnNo: string; refund: number; credit: number; cashRefund: number }>("create_sales_return", { input, approval: approval ?? null }),
   authStatus: () => invoke<AuthStatus>("auth_status"),
   authLoginNames: () => invoke<LoginName[]>("auth_login_names"),
   authSetupOwner: (username: string, displayName: string, password: string) =>

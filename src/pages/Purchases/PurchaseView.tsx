@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
 import { btnGhost, btnPrimary, inputClass } from "../../components/ui";
-import { formatMoney, formatQty } from "../../lib/format";
+import { formatDateTime, formatMoney, formatQty } from "../../lib/format";
 import { api, type PurchaseDetail } from "../../services/api";
 import { statusLabel } from "./index";
 
@@ -82,7 +82,7 @@ export default function PurchaseView({ id, onClose, startConfirm = false }: { id
 
         {d.payments.length > 0 && (
           <div className="text-sm"><h4 className="mb-1 font-semibold">الدفعات</h4>
-            {d.payments.map((p) => <div key={p.id}>{p.method === "cash" ? "نقدي" : "بطاقة"} — {formatMoney(p.amountMinor)} <span className="text-slate-400" dir="ltr">{p.createdAt.slice(0, 16).replace("T", " ")}</span></div>)}
+            {d.payments.map((p) => <div key={p.id}>{p.method === "cash" ? "نقدي" : "بطاقة"} — {formatMoney(p.amountMinor)} <span className="text-slate-400" dir="ltr">{formatDateTime(p.createdAt)}</span></div>)}
           </div>
         )}
         {d.returns.length > 0 && (

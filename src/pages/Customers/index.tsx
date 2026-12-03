@@ -5,7 +5,7 @@ import Modal from "../../components/Modal";
 import PageHeader from "../../components/PageHeader";
 import IconBtn, { IconBtnRow } from "../../components/IconBtn";
 import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
-import { formatMoney, minorToInput } from "../../lib/format";
+import { formatDateTime, formatMoney, minorToInput } from "../../lib/format";
 import { api, type Customer, type CustomerInput, type Statement } from "../../services/api";
 
 const empty: CustomerInput = { nameAr: "", phone: "", address: "", notes: "", creditLimit: "", isActive: true };
@@ -112,7 +112,7 @@ export default function CustomersPage() {
               {stmt.rows.length === 0 && <tr><td colSpan={5} className="p-4 text-center text-slate-400">لا توجد حركات.</td></tr>}
               {stmt.rows.map((r, i) => (
                 <tr key={i} className="border-t border-slate-100 dark:border-slate-700">
-                  <td className="p-2 text-end" dir="ltr">{r.date.slice(0, 16).replace("T", " ")}</td>
+                  <td className="p-2 text-end" dir="ltr">{formatDateTime(r.date)}</td>
                   <td className="p-2">{kindLabel[r.kind]} <span dir="ltr" className="text-slate-400">{r.refNo}</span></td>
                   <td className="p-2">{r.debitMinor ? formatMoney(r.debitMinor) : ""}</td>
                   <td className="p-2">{r.creditMinor ? formatMoney(r.creditMinor) : ""}</td>

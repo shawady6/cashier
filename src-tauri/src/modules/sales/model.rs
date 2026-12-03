@@ -121,7 +121,12 @@ pub struct ReturnInput {
 pub struct ReturnResult {
     pub return_id: String,
     pub return_no: String,
+    /// إجمالي قيمة المرتجع (قبل خصم أي جزء من مديونية العميل)
     pub refund: i64,
+    /// المبلغ الذي خُصم فعليًا من مديونية العميل الآجل (0 لو مفيش عميل آجل أو مفيش مديونية)
+    pub credit: i64,
+    /// الكاش/البطاقة الفعلي المردود للعميل = refund - credit
+    pub cash_refund: i64,
 }
 
 #[derive(Debug, Default, Deserialize)]

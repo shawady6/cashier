@@ -60,7 +60,7 @@ export function lineForChoice(c: UnitChoice, qty = "1"): UnitLineState {
   return { unitId: c.unitId, qty, factor: String(c.factor), cost: minorToInput(c.defaultCostMinor), salePrice: sale, origSalePrice: sale };
 }
 
-const toNum = (s: string): number => {
+export const toNum = (s: string): number => {
   const n = Number(s.trim().replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[,٫]/g, "."));
   return Number.isFinite(n) ? n : NaN;
 };

@@ -4,7 +4,7 @@ import Alert from "../../components/Alert";
 import ItemPicker from "../../components/ItemPicker";
 import Modal from "../../components/Modal";
 import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
-import { formatMoney } from "../../lib/format";
+import { formatDateTime, formatMoney } from "../../lib/format";
 import { api, type SellUnit, type TransferRow, type Warehouse } from "../../services/api";
 
 interface Line {
@@ -74,7 +74,7 @@ export default function TransfersTab() {
               <tr key={t.id} className="border-t border-slate-100 dark:border-slate-700">
                 <td className="p-3 text-end" dir="ltr">{t.transferNo}</td><td className="p-3">{t.fromName}</td><td className="p-3">{t.toName}</td>
                 <td className="p-3">{t.itemCount}</td><td className="p-3">{formatMoney(t.valueMinor)}</td>
-                <td className="p-3 text-end" dir="ltr">{t.createdAt.slice(0, 16).replace("T", " ")}</td>
+                <td className="p-3 text-end" dir="ltr">{formatDateTime(t.createdAt)}</td>
               </tr>
             ))}
           </tbody>
