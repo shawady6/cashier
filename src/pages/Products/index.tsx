@@ -1,7 +1,6 @@
 import { Archive, ArchiveRestore, Boxes, Pencil, Plus, Search } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
-import Modal from "../../components/Modal";
 import PageHeader from "../../components/PageHeader";
 import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
 import IconBtn, { IconBtnRow } from "../../components/IconBtn";
@@ -178,17 +177,16 @@ export default function ProductsPage() {
       )}
 
       {editing && (
-        <Modal wide title={editing.id ? "تعديل منتج" : "منتج جديد"} onClose={() => setEditing(null)}>
-          <ProductForm
-            productId={editing.id}
-            profile={profile}
-            categories={categories}
-            brands={brands}
-            units={units}
-            onCancel={() => setEditing(null)}
-            onSaved={() => { setEditing(null); loadProducts(); loadRefs(); }}
-          />
-        </Modal>
+        <ProductForm
+          productId={editing.id}
+          profile={profile}
+          categories={categories}
+          brands={brands}
+          units={units}
+          onCancel={() => setEditing(null)}
+          onSaved={() => { setEditing(null); loadProducts(); loadRefs(); }}
+          onSavedKeepOpen={() => { setEditing({ id: null }); loadProducts(); loadRefs(); }}
+        />
       )}
     </div>
   );

@@ -8,12 +8,15 @@ export default function UnitLineFields({
   onChange,
   isVariant,
   showSalePrice = true,
+  autoFocusQty = false,
 }: {
   choices: UnitChoice[];
   value: UnitLineState;
   onChange: (next: UnitLineState) => void;
   isVariant: boolean;
   showSalePrice?: boolean;
+  /** تركيز المؤشر تلقائيًا على حقل الكمية (مفيد للسطر المُضاف حديثًا). */
+  autoFocusQty?: boolean;
 }) {
   const choice = choices.find((c) => c.unitId === value.unitId) ?? choices[0];
   const base = { nameAr: choice.baseName };
@@ -37,7 +40,7 @@ export default function UnitLineFields({
           </select>
         </label>
         <label className="text-xs text-slate-500">الكمية
-          <input className={`${inputClass} mt-1`} dir="ltr" inputMode="decimal" value={value.qty} onChange={(e) => set({ qty: e.target.value })} />
+          <input autoFocus={autoFocusQty} className={`${inputClass} mt-1`} dir="ltr" inputMode="decimal" value={value.qty} onChange={(e) => set({ qty: e.target.value })} />
         </label>
         {!choice.isBase && (
           <label className="text-xs text-slate-500">عدد {base.nameAr} فيها

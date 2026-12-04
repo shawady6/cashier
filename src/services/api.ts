@@ -370,6 +370,9 @@ export interface SaleListItem {
   itemCount: number;
   returnedMinor: number;
   customerName: string | null;
+  cashierName: string | null;
+  /** طرق الدفع مفصولة بفاصلة، مثال: "cash,card". فاضي لو آجل بالكامل. */
+  paymentMethods: string | null;
 }
 
 export interface SaleItemDetail {
@@ -417,7 +420,7 @@ export interface SuspendedSale {
 
 export interface ReturnInput {
   saleId: string;
-  items: { saleItemId: string; qty: string }[];
+  items: { saleItemId: string; qty: string; restock?: boolean }[];
   reason: string;
   refundMethod: "cash" | "card";
 }

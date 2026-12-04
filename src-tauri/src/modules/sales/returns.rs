@@ -109,7 +109,7 @@ async fn create_in_tx(conn: &mut SqliteConnection, input: &ReturnInput, user: Op
         let refund = if last { r.total_minor - r.ret_refund } else { share(r.total_minor, qty, r.qty_milli) };
         let cost = if last { r.cost_minor - r.ret_cost } else { share(r.cost_minor, qty, r.qty_milli) };
         refund_total += refund;
-        planned.push((r, qty, base, refund, cost));
+        planned.push((r, qty, base, refund, cost, it.restock));
     }
 
     // العميل الآجل: يُخصم المرتجع من مديونيته أولًا، والباقي يُردّ بالطريقة المختارة.
@@ -136,10 +136,10 @@ async fn create_in_tx(conn: &mut SqliteConnection, input: &ReturnInput, user: Op
         .execute(&mut *conn)
         .await?;
 
-    for (r, qty, base, refund, cost) in planned {
+    for (r, qty, base, refund, cost, restock) in planned {
         sqlx::query(
-            "INSERT INTO sales_return_items (id, return_id, sale_item_id, qty_milli, base_qty_milli, refund_minor, cost_minor) \
-             VALUES (?1,?2,?3,?4,?5,?6,?7)",
+            "INSERT INTO sales_return_items (id, return_id, sale_item_id, qty_milli, base_qty_milli, refund_minor, cost_minor, restocked) \
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
         )
         .bind(Uuid::new_v4().to_string())
         .bind(&return_id)
@@ -148,11 +148,14 @@ async fn create_in_tx(conn: &mut SqliteConnection, input: &ReturnInput, user: Op
         .bind(base)
         .bind(refund)
         .bind(cost)
+        .bind(restock)
         .execute(&mut *conn)
         .await?;
-        // المخزون يرجع بتكلفة البيع الأصلية (لا بسعر اليوم)
-        let movement = MovementRef { movement_type: "sale_return", ref_type: "sales_return", ref_id: &return_id, note: "" };
-        inventory::receive(conn, &warehouse, &r.product_id, r.variant_id.as_deref(), base, cost, &movement).await?;
+        // المخزون يرجع بتكلفة البيع الأصلية (لا بسعر اليوم) — إلا لو اتعلّم "تالف" فميرجعش للمخزون أصلًا.
+        if restock {
+            let movement = MovementRef { movement_type: "sale_return", ref_type: "sales_return", ref_id: &return_id, note: "" };
+            inventory::receive(conn, &warehouse, &r.product_id, r.variant_id.as_deref(), base, cost, &movement).await?;
+        }
     }
 
     if cash_refund > 0 {

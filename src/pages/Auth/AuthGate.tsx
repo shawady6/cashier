@@ -1,5 +1,5 @@
 import { KeyRound, Lock, ShieldCheck } from "lucide-react";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Alert from "../../components/Alert";
 import { btnGhost, btnPrimary, inputClass } from "../../components/ui";
 import { api, type LoginName } from "../../services/api";
@@ -101,14 +101,19 @@ function SetupOwner() {
           <p className="text-sm text-slate-600 dark:text-slate-300">
             لو نسيت باسورد المالك، ده الطريق الوحيد لاستعادة الحساب. لا يوجد باسورد افتراضي ولا طريقة لتخطي الدخول.
           </p>
-          <button type="button" className={btnGhost} onClick={() => void navigator.clipboard?.writeText(key)}>
-            نسخ المفتاح
-          </button>
-          <label className="flex items-start gap-2 text-sm">
+          <div className="flex gap-2 print:hidden">
+            <button type="button" className={`${btnGhost} flex-1 justify-center`} onClick={() => void navigator.clipboard?.writeText(key)}>
+              نسخ المفتاح
+            </button>
+            <button type="button" className={`${btnGhost} flex-1 justify-center`} onClick={() => window.print()}>
+              طباعة
+            </button>
+          </div>
+          <label className="flex items-start gap-2 text-sm print:hidden">
             <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} className="mt-1" />
             حفظت المفتاح في مكان آمن
           </label>
-          <button className={`${btnPrimary} w-full justify-center`} disabled={!saved} onClick={() => void refresh()}>
+          <button className={`${btnPrimary} w-full justify-center print:hidden`} disabled={!saved} onClick={() => void refresh()}>
             متابعة
           </button>
         </div>
@@ -152,6 +157,7 @@ function Login() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [recover, setRecover] = useState(false);
+  const secretRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     api.authLoginNames().then(setNames).catch(() => undefined);
@@ -192,6 +198,7 @@ function Login() {
                   setUsername(n.username);
                   setMode(n.hasPin && status?.pinEnabled ? "pin" : "password");
                   setSecret("");
+                  setTimeout(() => secretRef.current?.focus(), 0);
                 }}
                 className={`rounded-lg border px-3 py-1.5 text-sm ${username === n.username ? "border-teal-600 bg-teal-50 font-semibold text-teal-800 dark:bg-teal-900/40 dark:text-teal-200" : "border-slate-300 dark:border-slate-600"}`}
               >
@@ -218,6 +225,7 @@ function Login() {
         <label className="block text-sm">
           {mode === "pin" && pinAvailable ? "الـ PIN" : "الباسورد"}
           <input
+            ref={secretRef}
             dir="ltr"
             type="password"
             inputMode={mode === "pin" && pinAvailable ? "numeric" : undefined}
@@ -265,7 +273,15 @@ function Recover({ onBack }: { onBack: () => void }) {
     return (
       <Shell title="تمت الاستعادة" subtitle="تم تغيير الباسورد. هذا مفتاح الاستعادة الجديد، والقديم لم يعد صالحًا.">
         <div dir="ltr" className="select-all rounded-xl bg-slate-100 p-4 text-center font-mono text-lg tracking-wider dark:bg-slate-900">{newKey}</div>
-        <button className={`${btnPrimary} mt-4 w-full justify-center`} onClick={onBack}>
+        <div className="mt-3 flex gap-2 print:hidden">
+          <button type="button" className={`${btnGhost} flex-1 justify-center`} onClick={() => void navigator.clipboard?.writeText(newKey)}>
+            نسخ المفتاح
+          </button>
+          <button type="button" className={`${btnGhost} flex-1 justify-center`} onClick={() => window.print()}>
+            طباعة
+          </button>
+        </div>
+        <button className={`${btnPrimary} mt-2 w-full justify-center print:hidden`} onClick={onBack}>
           الرجوع لتسجيل الدخول
         </button>
       </Shell>

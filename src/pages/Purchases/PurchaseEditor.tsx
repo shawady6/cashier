@@ -1,6 +1,7 @@
 import { Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import Alert from "../../components/Alert";
+import { useConfirm } from "../../components/ConfirmProvider";
 import ItemPicker from "../../components/ItemPicker";
 import Modal from "../../components/Modal";
 import { btnGhost, btnPrimary, inputClass } from "../../components/ui";
@@ -46,6 +47,8 @@ export default function PurchaseEditor({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const confirm = useConfirm();
+  const [newestKey, setNewestKey] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -170,25 +173,42 @@ export default function PurchaseEditor({
     }
   }
 
-  function close() {
-    if (!dirty || window.confirm("في تعديلات لم تُحفظ. تخرج بدونها؟")) onClose();
+  async function close() {
+    if (!dirty || (await confirm("في تعديلات لم تُحفظ. تخرج بدونها؟", { danger: true, confirmLabel: "خروج بدون حفظ" }))) onClose();
   }
 
   async function addLine(sel: Sellable) {
     try {
       const det = await api.getProduct(sel.productId);
       const choices = buildChoices(det, units, sel.variantId, true);
+      const key = `l${lineCounter++}`;
       setLines((ls) => [...ls, {
-        key: `l${lineCounter++}`, productId: sel.productId, variantId: sel.variantId,
+        key, productId: sel.productId, variantId: sel.variantId,
         name: sel.nameAr + (sel.variantName ? ` — ${sel.variantName}` : ""), choices, state: lineForChoice(choices[0]),
       }]);
+      setNewestKey(key);
     } catch (e) {
       setError(String(e));
     }
   }
 
+  const footer = (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      {lines.length > 0 ? (
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          الإجمالي التقديري: <strong className="text-base">{formatMoney(estimatedTotalMinor)}</strong>
+        </p>
+      ) : <span />}
+      <div className="flex gap-2">
+        <button className={btnGhost} onClick={close}>إلغاء</button>
+        <button className={btnGhost} disabled={busy || !supplierId || lines.length === 0} onClick={() => void save(false)}>حفظ كمسودة</button>
+        <button className={btnPrimary} disabled={busy || !supplierId || lines.length === 0} onClick={() => void save(true)}>حفظ واستلام</button>
+      </div>
+    </div>
+  );
+
   return (
-    <Modal title={id ? "تعديل مسودة شراء" : "فاتورة شراء جديدة"} onClose={close} wide>
+    <Modal title={id ? "تعديل مسودة شراء" : "فاتورة شراء جديدة"} onClose={close} wide footer={footer}>
       <div className="space-y-3">
         {error && <Alert kind="error">{error}</Alert>}
         <div className="grid gap-3 sm:grid-cols-3">
@@ -222,6 +242,7 @@ export default function PurchaseEditor({
                 choices={l.choices}
                 value={l.state}
                 isVariant={l.variantId !== null}
+                autoFocusQty={l.key === newestKey}
                 onChange={(st) => { setDirty(true); setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, state: st } : x))); }}
               />
             </div>
@@ -239,16 +260,6 @@ export default function PurchaseEditor({
           <label className="text-sm sm:col-span-2">ملاحظة
             <input className={`${inputClass} mt-1`} value={note} onChange={(e) => { setNote(e.target.value); setDirty(true); }} />
           </label>
-        </div>
-        {lines.length > 0 && (
-          <p className="text-end text-sm text-slate-600 dark:text-slate-300">
-            الإجمالي التقديري: <strong className="text-base">{formatMoney(estimatedTotalMinor)}</strong>
-          </p>
-        )}
-        <div className="flex justify-end gap-2">
-          <button className={btnGhost} onClick={close}>إلغاء</button>
-          <button className={btnGhost} disabled={busy || !supplierId || lines.length === 0} onClick={() => void save(false)}>حفظ كمسودة</button>
-          <button className={btnPrimary} disabled={busy || !supplierId || lines.length === 0} onClick={() => void save(true)}>حفظ واستلام</button>
         </div>
       </div>
     </Modal>

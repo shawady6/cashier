@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
+import { useConfirm } from "../../components/ConfirmProvider";
 import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
 import { formatDateTime, formatMoney } from "../../lib/format";
 import { api, type SessionSummary } from "../../services/api";
@@ -33,6 +34,7 @@ function Breakdown({ s }: { s: SessionSummary }) {
 }
 
 export default function SessionTab() {
+  const confirm = useConfirm();
   const [cur, setCur] = useState<SessionSummary | null>(null);
   const [history, setHistory] = useState<SessionSummary[]>([]);
   const [opening, setOpening] = useState("0");
@@ -86,7 +88,7 @@ export default function SessionTab() {
               <input className={inputClass} placeholder="السبب (مطلوب)" value={entry.reason} onChange={(e) => setEntry({ ...entry, reason: e.target.value })} />
               <button className={btnGhost} disabled={!entry.amount.trim() || !entry.reason.trim()}>تسجيل</button>
             </form>
-            <form className={`${cardClass} space-y-3 p-4`} onSubmit={(e) => { e.preventDefault(); if (window.confirm("إغلاق الوردية؟ لا يمكن تعديلها بعد الإغلاق.")) void run(() => api.closeCashSession(cur.id, counted), "تم إغلاق الوردية"); }}>
+            <form className={`${cardClass} space-y-3 p-4`} onSubmit={(e) => { e.preventDefault(); void confirm("إغلاق الوردية؟ لا يمكن تعديلها بعد الإغلاق.", { danger: true, confirmLabel: "إغلاق الوردية" }).then((ok) => { if (ok) void run(() => api.closeCashSession(cur.id, counted), "تم إغلاق الوردية"); }); }}>
               <div className="font-semibold">إغلاق الوردية</div>
               <label className="block text-sm">النقدية المعدودة فعليًا في الدرج (ج.م)
                 <input className={`${inputClass} mt-1`} dir="ltr" inputMode="decimal" value={counted} onChange={(e) => setCounted(e.target.value)} />

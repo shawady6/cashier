@@ -1,6 +1,7 @@
 import { Minus, PauseCircle, PercentCircle, Plus, Printer, RotateCcw, Trash2, Undo2, Wallet, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Alert from "../../components/Alert";
+import { useConfirm } from "../../components/ConfirmProvider";
 import Modal from "../../components/Modal";
 import ReceiptDialog from "../../components/ReceiptDialog";
 import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
@@ -25,6 +26,7 @@ export default function PosPage() {
   const shortcutsRaw = useSettingsStore((s) => s.settings.pos_shortcuts);
   const keys = useMemo(() => parseShortcuts(shortcutsRaw), [shortcutsRaw]);
   const cart = useCart();
+  const confirm = useConfirm();
   const [dialog, setDialog] = useState<Dialog>(null);
   const [done, setDone] = useState<CheckoutResult | null>(null);
   const [receiptFor, setReceiptFor] = useState<string | null>(null);
@@ -215,7 +217,7 @@ export default function PosPage() {
         <button
           className={`${btnGhost} justify-center text-red-600`}
           disabled={!hasItems}
-          onClick={() => { if (window.confirm("إلغاء الفاتورة الحالية؟")) { cart.clear(); focusSearch(); } }}
+          onClick={() => { void confirm("إلغاء الفاتورة الحالية؟", { danger: true, confirmLabel: "إلغاء الفاتورة" }).then((ok) => { if (ok) { cart.clear(); focusSearch(); } }); }}
         >
           <X size={16} /> إلغاء الفاتورة
         </button>

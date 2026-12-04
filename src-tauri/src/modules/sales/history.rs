@@ -20,11 +20,24 @@ pub async fn list(pool: &SqlitePool, f: &SaleFilter) -> Result<Vec<SaleListItem>
         "SELECT s.id, s.invoice_no, s.created_at, s.total_minor, s.payment_status, \
                 (SELECT COUNT(*) FROM sale_items WHERE sale_id = s.id) AS item_count, \
                 COALESCE((SELECT SUM(refund_minor) FROM sales_returns WHERE sale_id = s.id), 0) AS returned_minor, \
-                (SELECT name_ar FROM customers WHERE id = s.customer_id) AS customer_name \
+                (SELECT name_ar FROM customers WHERE id = s.customer_id) AS customer_name, \
+                (SELECT display_name FROM users WHERE id = s.cashier_id) AS cashier_name, \
+                (SELECT GROUP_CONCAT(DISTINCT method) FROM payments WHERE sale_id = s.id) AS payment_methods \
          FROM sales s WHERE 1 = 1",
     );
     if let Some(q) = f.query.as_ref().map(|q| q.trim()).filter(|q| !q.is_empty()) {
-        qb.push(" AND s.invoice_no LIKE ").push_bind(format!("%{}%", like_escape(&q.to_uppercase()))).push(" ESCAPE '\\'");
+        // البحث يغطي رقم الفاتورة، اسم العميل، والمبلغ (بصيغة ج.م بخانتين عشريتين).
+        let like = format!("%{}%", like_escape(q));
+        qb.push(" AND (s.invoice_no LIKE ")
+            .push_bind(format!("%{}%", like_escape(&q.to_uppercase())))
+            .push(" ESCAPE '\\'")
+            .push(" OR LOWER(COALESCE((SELECT name_ar FROM customers WHERE id = s.customer_id), '')) LIKE LOWER(")
+            .push_bind(like.clone())
+            .push(") ESCAPE '\\'")
+            .push(" OR printf('%.2f', s.total_minor / 100.0) LIKE ")
+            .push_bind(like)
+            .push(" ESCAPE '\\'")
+            .push(")");
     }
     if let Some(d) = f.date_from.as_ref().filter(|d| valid_date(d)) {
         qb.push(" AND date(s.created_at, 'localtime') >= ").push_bind(d.clone());

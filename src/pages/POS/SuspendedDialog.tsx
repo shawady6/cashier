@@ -2,12 +2,14 @@ import { Play, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
+import { useConfirm } from "../../components/ConfirmProvider";
 import { btnGhost, btnPrimary } from "../../components/ui";
 import { api, type SuspendedSale } from "../../services/api";
 
 export default function SuspendedDialog({ onResume, onClose }: { onResume: (s: SuspendedSale) => void; onClose: () => void }) {
   const [items, setItems] = useState<SuspendedSale[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const confirm = useConfirm();
 
   const load = () => api.listSuspendedSales().then(setItems).catch((e) => setError(String(e)));
   useEffect(() => { void load(); }, []);
@@ -21,7 +23,7 @@ export default function SuspendedDialog({ onResume, onClose }: { onResume: (s: S
   }
 
   async function discard(id: string) {
-    if (!window.confirm("حذف الفاتورة المعلّقة نهائيًا؟")) return;
+    if (!(await confirm("حذف الفاتورة المعلّقة نهائيًا؟", { danger: true, confirmLabel: "حذف" }))) return;
     try {
       await api.discardSuspendedSale(id);
       await load();

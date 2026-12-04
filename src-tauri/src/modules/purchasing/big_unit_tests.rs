@@ -146,7 +146,7 @@ async fn purchase_return_and_sale_return_restore_exact_base_quantities() {
     let r = sales::checkout(&pool, &sell(&p, Some(CARTON), "1")).await.unwrap();
     assert_eq!(stock_of(&pool).await.0, 38_000);
     let item: String = sqlx::query_scalar("SELECT id FROM sale_items").fetch_one(&pool).await.unwrap();
-    sales::create_return(&pool, &ReturnInput { sale_id: r.sale_id, items: vec![ReturnItemInput { sale_item_id: item, qty: "1".into() }], reason: String::new(), refund_method: "cash".into() })
+    sales::create_return(&pool, &ReturnInput { sale_id: r.sale_id, items: vec![ReturnItemInput { sale_item_id: item, qty: "1".into(), restock: true }], reason: String::new(), refund_method: "cash".into() })
         .await
         .unwrap();
     assert_eq!(stock_of(&pool).await.0, 50_000);

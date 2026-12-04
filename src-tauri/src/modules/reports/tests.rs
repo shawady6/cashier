@@ -34,7 +34,7 @@ async fn sale_item_id(pool: &SqlitePool, sale_id: &str) -> String {
 
 async fn refund(pool: &SqlitePool, sale_id: &str, qty: &str) {
     let item = sale_item_id(pool, sale_id).await;
-    sales::create_return(pool, &ReturnInput { sale_id: sale_id.into(), items: vec![ReturnItemInput { sale_item_id: item, qty: qty.into() }], reason: String::new(), refund_method: "cash".into() })
+    sales::create_return(pool, &ReturnInput { sale_id: sale_id.into(), items: vec![ReturnItemInput { sale_item_id: item, qty: qty.into(), restock: true }], reason: String::new(), refund_method: "cash".into() })
         .await
         .unwrap();
 }

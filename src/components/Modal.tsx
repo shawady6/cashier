@@ -6,11 +6,14 @@ export default function Modal({
   onClose,
   children,
   wide,
+  footer,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   wide?: boolean;
+  /** لو موجود، بيتثبّت أسفل النافذة دايمًا (مثلاً أزرار الحفظ/الإلغاء) بينما المحتوى يتمرّر لوحده. */
+  footer?: ReactNode;
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -26,7 +29,7 @@ export default function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`my-6 w-full ${wide ? "max-w-4xl" : "max-w-lg"} rounded-xl bg-white shadow-xl dark:bg-slate-800`}
+        className={`my-6 flex w-full flex-col ${wide ? "max-w-4xl" : "max-w-lg"} ${footer ? "max-h-[88vh]" : ""} rounded-xl bg-white shadow-xl dark:bg-slate-800`}
       >
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3 dark:border-slate-700">
           <h3 className="font-semibold">{title}</h3>
@@ -34,7 +37,8 @@ export default function Modal({
             <X size={18} />
           </button>
         </div>
-        <div className="p-5">{children}</div>
+        <div className={footer ? "flex-1 overflow-y-auto p-5" : "p-5"}>{children}</div>
+        {footer && <div className="border-t border-slate-200 p-4 dark:border-slate-700">{footer}</div>}
       </div>
     </div>
   );

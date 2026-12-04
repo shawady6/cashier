@@ -1,6 +1,7 @@
 import { Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import Alert from "../../components/Alert";
+import { useConfirm } from "../../components/ConfirmProvider";
 import ItemPicker from "../../components/ItemPicker";
 import Modal from "../../components/Modal";
 import UnitLineFields from "../../components/UnitLineFields";
@@ -27,6 +28,7 @@ export default function OpeningStock({ onClose, onDone }: { onClose: () => void;
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const confirmDialog = useConfirm();
 
   useEffect(() => {
     api.listUnits().then(setUnits).catch((e) => setError(String(e)));
@@ -46,8 +48,8 @@ export default function OpeningStock({ onClose, onDone }: { onClose: () => void;
     }
   }
 
-  function close() {
-    if (!dirty || window.confirm("في أصناف لم تُحفظ. تخرج بدونها؟")) onClose();
+  async function close() {
+    if (!dirty || (await confirmDialog("في أصناف لم تُحفظ. تخرج بدونها؟", { danger: true, confirmLabel: "خروج بدون حفظ" }))) onClose();
   }
 
   async function save() {

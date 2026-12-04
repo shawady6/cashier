@@ -103,6 +103,13 @@ pub struct CheckoutResult {
 pub struct ReturnItemInput {
     pub sale_item_id: String,
     pub qty: String,
+    /// false = تالف/غير قابل لإعادة البيع: لا يُضاف للمخزون. الافتراضي true.
+    #[serde(default = "default_true")]
+    pub restock: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 #[derive(Debug, Deserialize)]
@@ -150,6 +157,9 @@ pub struct SaleListItem {
     pub item_count: i64,
     pub returned_minor: i64,
     pub customer_name: Option<String>,
+    pub cashier_name: Option<String>,
+    /// ملخص طرق الدفع المسجّلة، مفصولة بـ"، " (مثال: "نقدًا، كارت"). فاضي لو آجل بالكامل بدون أي دفعة.
+    pub payment_methods: Option<String>,
 }
 
 #[derive(Debug, Serialize, sqlx::FromRow)]

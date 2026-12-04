@@ -1,8 +1,9 @@
 import { Lock, LogOut, Moon, Sun } from "lucide-react";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { navItems, applyNavOrder } from "../app/navigation";
 import ErrorBoundary from "../components/ErrorBoundary";
+import { api, type SessionSummary } from "../services/api";
 import { useAuthStore } from "../store/authStore";
 import { useSettingsStore } from "../store/settingsStore";
 import { usePrefsStore } from "../store/prefsStore";
@@ -11,12 +12,20 @@ export default function MainLayout() {
   const { pathname } = useLocation();
   const theme = useSettingsStore((s) => s.settings.theme ?? "light");
   const update = useSettingsStore((s) => s.update);
+  const requireCashSession = useSettingsStore((s) => s.settings.require_cash_session === "1");
   const session = useAuthStore((s) => s.session);
   const lock = useAuthStore((s) => s.lock);
   const logout = useAuthStore((s) => s.logout);
   const prefsLoaded = usePrefsStore((s) => s.loaded);
   const loadPrefs = usePrefsStore((s) => s.load);
   const clearPrefs = usePrefsStore((s) => s.clear);
+  const [cashSession, setCashSession] = useState<SessionSummary | null>(null);
+
+  // حالة الوردية في الشريط العلوي — تُحدَّث عند كل تنقّل بين الصفحات (مثلًا بعد فتح/إغلاق وردية من شاشة الخزينة).
+  useEffect(() => {
+    if (!session) return;
+    api.currentCashSession().then(setCashSession).catch(() => setCashSession(null));
+  }, [session, pathname]);
   // ملاحظة مهمة: لا تستدعِ دالة تُرجع مصفوفة/كائن جديد داخل الـ selector نفسه
   // (مثل `(s) => s.navOrder()`) — هذا يكسر عقد ثبات الـ snapshot في React
   // ويُسبب تحديثًا لا نهائيًا (شاشة سوداء). لذلك نقرأ النص الخام (مستقر) هنا
@@ -83,21 +92,31 @@ export default function MainLayout() {
               <span className="text-sm text-slate-600 dark:text-slate-300" data-testid="current-user">
                 {session.displayName} <span className="text-xs text-slate-400">({session.roleName})</span>
               </span>
-              <button type="button" onClick={() => void lock()} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700" aria-label="قفل التطبيق" title="قفل التطبيق">
-                <Lock size={18} />
+              {cashSession ? (
+                <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
+                  <span className="size-2 rounded-full bg-emerald-500" /> وردية مفتوحة
+                </span>
+              ) : requireCashSession ? (
+                <span className="flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
+                  <span className="size-2 rounded-full bg-amber-500" /> لا توجد وردية مفتوحة
+                </span>
+              ) : null}
+              <button type="button" onClick={() => void lock()} className="flex items-center gap-1 rounded-lg px-2 py-2 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700" aria-label="قفل التطبيق" title="قفل التطبيق">
+                <Lock size={18} /> قفل
               </button>
-              <button type="button" onClick={() => void logout()} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700" aria-label="تسجيل الخروج" title="تسجيل الخروج">
-                <LogOut size={18} />
+              <button type="button" onClick={() => void logout()} className="flex items-center gap-1 rounded-lg px-2 py-2 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700" aria-label="تسجيل الخروج" title="تسجيل الخروج">
+                <LogOut size={18} /> خروج
               </button>
             </>
           )}
           <button
             type="button"
             onClick={() => void update("theme", theme === "dark" ? "light" : "dark")}
-            className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+            className="flex items-center gap-1 rounded-lg px-2 py-2 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
             aria-label={theme === "dark" ? "التبديل إلى الوضع الفاتح" : "التبديل إلى الوضع الداكن"}
           >
             {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+            {theme === "dark" ? "فاتح" : "داكن"}
           </button>
           </div>
         </header>

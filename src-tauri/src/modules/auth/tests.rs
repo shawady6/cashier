@@ -357,7 +357,7 @@ async fn sale_return_and_shift_record_the_actor() {
     let item_id: String = sqlx::query_scalar("SELECT id FROM sale_items WHERE sale_id = ?1").bind(&r.sale_id).fetch_one(&pool).await.unwrap();
     sales::create_return_as(
         &pool,
-        &ReturnInput { sale_id: r.sale_id.clone(), items: vec![ReturnItemInput { sale_item_id: item_id, qty: "1".into() }], reason: String::new(), refund_method: "cash".into() },
+        &ReturnInput { sale_id: r.sale_id.clone(), items: vec![ReturnItemInput { sale_item_id: item_id, qty: "1".into(), restock: true }], reason: String::new(), refund_method: "cash".into() },
         Some(&oid),
     )
     .await

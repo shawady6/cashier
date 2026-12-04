@@ -291,7 +291,7 @@ async fn partial_then_full_return_restores_stock_at_original_cost_and_sums_exact
 
     let ret = |qty: &str| ReturnInput {
         sale_id: sale.sale_id.clone(),
-        items: vec![ReturnItemInput { sale_item_id: line.clone(), qty: qty.into() }],
+        items: vec![ReturnItemInput { sale_item_id: line.clone(), qty: qty.into(), restock: true }],
         reason: "عيب".into(),
         refund_method: "cash".into(),
     };
@@ -310,6 +310,31 @@ async fn partial_then_full_return_restores_stock_at_original_cost_and_sums_exact
 }
 
 #[tokio::test]
+async fn damaged_return_refunds_customer_but_does_not_restock() {
+    let pool = memory_pool().await;
+    let p = product(&pool, "أ", "7", "10").await;
+    stock(&pool, &p, "10", "7").await;
+    let sale = checkout(&pool, &cart(vec![item(&p, "3")], vec![pay("cash", "30")])).await.unwrap();
+    let line = history::get(&pool, &sale.sale_id).await.unwrap().items[0].id.clone();
+    assert_eq!(on_hand(&pool, &p).await, (7000, 4900));
+
+    let r = create_return(&pool, &ReturnInput {
+        sale_id: sale.sale_id.clone(),
+        items: vec![ReturnItemInput { sale_item_id: line, qty: "3".into(), restock: false }],
+        reason: "تالف".into(),
+        refund_method: "cash".into(),
+    }).await.unwrap();
+
+    assert_eq!(r.refund, 3000);
+    assert_eq!(r.cash_refund, 3000);
+    // المخزون لم يزد — البضاعة التالفة لا تُعاد للرف
+    assert_eq!(on_hand(&pool, &p).await, (7000, 4900));
+    assert_eq!(scalar(&pool, "SELECT restocked FROM sales_return_items").await, 0);
+    // لكن الفلوس اتردت فعلًا للعميل
+    assert_eq!(scalar(&pool, "SELECT SUM(amount_minor) FROM cash_transactions WHERE kind='sale_return'").await, -3000);
+}
+
+#[tokio::test]
 async fn over_return_and_foreign_items_are_rejected_without_side_effects() {
     let pool = memory_pool().await;
     let p = product(&pool, "أ", "7", "10").await;
@@ -321,7 +346,7 @@ async fn over_return_and_foreign_items_are_rejected_without_side_effects() {
 
     let foreign = ReturnInput {
         sale_id: s1.sale_id.clone(),
-        items: vec![ReturnItemInput { sale_item_id: item_of_s2, qty: "1".into() }],
+        items: vec![ReturnItemInput { sale_item_id: item_of_s2, qty: "1".into(), restock: true }],
         reason: String::new(),
         refund_method: "cash".into(),
     };
@@ -329,7 +354,7 @@ async fn over_return_and_foreign_items_are_rejected_without_side_effects() {
 
     let too_many = ReturnInput {
         sale_id: s1.sale_id.clone(),
-        items: vec![ReturnItemInput { sale_item_id: item_of_s1, qty: "3".into() }],
+        items: vec![ReturnItemInput { sale_item_id: item_of_s1, qty: "3".into(), restock: true }],
         reason: String::new(),
         refund_method: "cash".into(),
     };
@@ -352,7 +377,7 @@ async fn returning_carton_sale_restores_base_pieces() {
         &pool,
         &ReturnInput {
             sale_id: sale.sale_id,
-            items: vec![ReturnItemInput { sale_item_id: line, qty: "1".into() }],
+            items: vec![ReturnItemInput { sale_item_id: line, qty: "1".into(), restock: true }],
             reason: String::new(),
             refund_method: "cash".into(),
         },
@@ -380,6 +405,24 @@ async fn invoice_history_filters() {
     assert_eq!(ranged.len(), 3);
     let none = history::list(&pool, &SaleFilter { date_from: Some("2001-01-01".into()), date_to: Some("2001-01-02".into()), ..Default::default() }).await.unwrap();
     assert!(none.is_empty());
+}
+
+#[tokio::test]
+async fn invoice_history_search_covers_customer_name_and_amount() {
+    use crate::modules::finance::customers::{self, CustomerInput};
+    let pool = memory_pool().await;
+    let p = product(&pool, "أ", "1", "10").await;
+    stock(&pool, &p, "50", "1").await;
+    let cid = customers::save(&pool, &CustomerInput { id: None, name_ar: "محمد البحراوي".into(), phone: String::new(), address: String::new(), notes: String::new(), credit_limit: "100".into(), is_active: true }).await.unwrap();
+    checkout(&pool, &CartInput { items: vec![item(&p, "1")], invoice_discount: None, payments: vec![pay("cash", "10")], client_request_id: None, note: String::new(), customer_id: Some(cid) }).await.unwrap();
+    checkout(&pool, &cart(vec![item(&p, "1")], vec![pay("cash", "10")])).await.unwrap(); // بدون عميل، لمنع تطابق زائف
+
+    let by_name = history::list(&pool, &SaleFilter { query: Some("البحراوي".into()), ..Default::default() }).await.unwrap();
+    assert_eq!(by_name.len(), 1);
+    assert_eq!(by_name[0].customer_name.as_deref(), Some("محمد البحراوي"));
+
+    let by_amount = history::list(&pool, &SaleFilter { query: Some("10.00".into()), ..Default::default() }).await.unwrap();
+    assert_eq!(by_amount.len(), 2); // كل فاتورة بإجمالي 10.00
 }
 
 async fn chrono_free_today(pool: &SqlitePool) -> String {

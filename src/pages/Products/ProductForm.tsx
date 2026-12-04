@@ -3,6 +3,8 @@ import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import Alert from "../../components/Alert";
+import { useConfirm } from "../../components/ConfirmProvider";
+import Modal from "../../components/Modal";
 import { btnGhost, btnPrimary, inputClass } from "../../components/ui";
 import { formatMoney, microToInput, milliToInput, minorToInput } from "../../lib/format";
 import {
@@ -26,6 +28,8 @@ interface Props {
   units: Unit[];
   onSaved: () => void;
   onCancel: () => void;
+  /** "حفظ وإضافة منتج آخر": يُستدعى بدل onSaved فيبقى النموذج مفتوحًا فارغًا لمنتج جديد. */
+  onSavedKeepOpen?: () => void;
 }
 
 const sectionClass = "space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-700";
@@ -40,8 +44,9 @@ function Field({ label, error, children }: { label: string; error?: string; chil
   );
 }
 
-export default function ProductForm({ productId, profile, categories, brands, units, onSaved, onCancel }: Props) {
+export default function ProductForm({ productId, profile, categories, brands, units, onSaved, onCancel, onSavedKeepOpen }: Props) {
   const defaultUnit = units.find((u) => u.code === "piece")?.id ?? units[0]?.id ?? "";
+  const confirm = useConfirm();
   const {
     register,
     control,
@@ -49,6 +54,7 @@ export default function ProductForm({ productId, profile, categories, brands, un
     reset,
     watch,
     setValue,
+    setFocus,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<ProductFormValues>({ resolver: zodResolver(productSchema), defaultValues: emptyProduct(defaultUnit) });
 
@@ -132,7 +138,7 @@ export default function ProductForm({ productId, profile, categories, brands, un
     };
   }, [productId, reset]);
 
-  async function onSubmit(v: ProductFormValues) {
+  async function onSubmit(v: ProductFormValues, keepOpen = false) {
     setError(null);
     const input: ProductInput = {
       id: productId ?? undefined,
@@ -162,7 +168,18 @@ export default function ProductForm({ productId, profile, categories, brands, un
       const id = await api.saveProduct(input);
       if (pendingImage) await api.setProductImage(id, pendingImage);
       else if (imageRemoved && productId) await api.removeProductImage(id);
-      onSaved();
+      if (keepOpen && onSavedKeepOpen) {
+        reset(emptyProduct(defaultUnit));
+        setImage(null);
+        setPendingImage(null);
+        setImageRemoved(false);
+        setEditPiece(false);
+        setPreview(null);
+        onSavedKeepOpen();
+        setFocus("nameAr");
+      } else {
+        onSaved();
+      }
     } catch (e) {
       setError(String(e));
     }
@@ -227,10 +244,31 @@ export default function ProductForm({ productId, profile, categories, brands, un
   }
   const money = (v: number | null | undefined) => (v == null ? "—" : formatMoney(v));
 
-  if (loading) return <p className="py-8 text-center text-sm text-slate-500">جارٍ التحميل…</p>;
+  const footer = (
+    <div className="flex flex-wrap justify-end gap-2">
+      <button type="button" className={btnGhost} onClick={() => { void (async () => { if (!isDirty || (await confirm("في تعديلات لم تُحفظ. تخرج بدونها؟", { danger: true, confirmLabel: "خروج بدون حفظ" }))) onCancel(); })(); }}>إلغاء</button>
+      {!productId && onSavedKeepOpen && (
+        <button
+          type="button"
+          className={btnGhost}
+          disabled={isSubmitting}
+          onClick={handleSubmit((v) => onSubmit(v, true))}
+        >
+          حفظ وإضافة منتج آخر
+        </button>
+      )}
+      <button type="submit" form="product-form" className={btnPrimary} disabled={isSubmitting}>
+        {isSubmitting ? "جارٍ الحفظ…" : "حفظ المنتج"}
+      </button>
+    </div>
+  );
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+    <Modal wide title={productId ? "تعديل منتج" : "منتج جديد"} onClose={onCancel} footer={loading ? undefined : footer}>
+      {loading ? (
+        <p className="py-8 text-center text-sm text-slate-500">جارٍ التحميل…</p>
+      ) : (
+      <form id="product-form" onSubmit={handleSubmit((v) => onSubmit(v, false))} className="space-y-4" noValidate>
       {error && <Alert kind="error">{error}</Alert>}
 
       <section className={sectionClass}>
@@ -348,10 +386,18 @@ export default function ProductForm({ productId, profile, categories, brands, un
           {(!hasBig || buyInBase) && (
             <Field label={`سعر شراء ${baseName}`} error={errors.purchasePrice?.message}>
               <input inputMode="decimal" className={inputClass} {...register("purchasePrice")} />
+              {!pieceCost?.trim() && (
+                <span className="mt-1 block text-xs text-amber-600 dark:text-amber-400">
+                  فاضي — هيتحسب الربح بتكلفة صفر لحد ما تسجّل أول عملية شراء فعلية
+                </span>
+              )}
             </Field>
           )}
           <Field label="هامش الربح %" error={errors.marginPercent?.message}>
             <input inputMode="decimal" className={inputClass} {...register("marginPercent")} />
+            <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
+              لو اتملى، سعر البيع هيتحسب تلقائيًا = التكلفة + هذه النسبة (بدل إدخاله يدويًا)
+            </span>
           </Field>
         </div>
 
@@ -484,12 +530,8 @@ export default function ProductForm({ productId, profile, categories, brands, un
         />
       </section>
 
-      <div className="flex justify-end gap-2">
-        <button type="button" className={btnGhost} onClick={() => { if (!isDirty || window.confirm("في تعديلات لم تُحفظ. تخرج بدونها؟")) onCancel(); }}>إلغاء</button>
-        <button type="submit" className={btnPrimary} disabled={isSubmitting}>
-          {isSubmitting ? "جارٍ الحفظ…" : "حفظ المنتج"}
-        </button>
-      </div>
     </form>
+      )}
+    </Modal>
   );
 }

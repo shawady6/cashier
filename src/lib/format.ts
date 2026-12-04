@@ -4,8 +4,11 @@
 const money = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const qty = new Intl.NumberFormat("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 3 });
 
+// نلفّ الناتج بعلامات عزل اتجاه (LRI/PDI) عشان الرقم السالب ("-50.00") يفضل يتعرض
+// بترتيبه الصحيح جوه سياق عربي RTL، حتى لو مكان العرض مابحطش dir="ltr" بنفسه.
+// بدون كدا الخوارزمية البيدايركشنية ممكن تقلب الإشارة وتظهر "50.00-" بدل "-50.00".
 export function formatMoney(minor: number): string {
-  return `${money.format(minor / 100)} ج.م`;
+  return `⁦${money.format(minor / 100)} ج.م⁩`;
 }
 
 export function formatQty(milli: number): string {

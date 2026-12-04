@@ -37,12 +37,29 @@ export default function SalesPage() {
 
   const open = (id: string) => api.getSale(id).then(setDetail).catch((e) => setError(String(e)));
 
+  function isoDate(d: Date) {
+    return d.toISOString().slice(0, 10);
+  }
+  function setQuickRange(days: number) {
+    const now = new Date();
+    const start = new Date(now);
+    start.setDate(start.getDate() - days);
+    setFrom(isoDate(start));
+    setTo(isoDate(now));
+  }
+
+  const displayedTotal = rows.reduce((s, r) => s + r.totalMinor, 0);
+  const paymentSummary = (methods: string | null) =>
+    methods
+      ? [...new Set(methods.split(","))].map((m) => methodLabel[m] ?? m).join("، ")
+      : "آجل بالكامل";
+
   return (
     <div>
       <PageHeader title="المبيعات" description="الفواتير المكتملة لا تُعدَّل ولا تُحذف. التصحيح يتم بالمرتجعات." />
       <div className={`${cardClass} mb-4 flex flex-wrap items-end gap-3 p-3`}>
-        <label className="text-sm">رقم الفاتورة
-          <input className={`${inputClass} mt-1 w-48`} dir="ltr" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="INV-000001" />
+        <label className="text-sm">بحث (رقم الفاتورة، العميل، أو المبلغ)
+          <input className={`${inputClass} mt-1 w-56`} dir="ltr" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="INV-000001 / أحمد / 150.00" />
         </label>
         <label className="text-sm">من تاريخ
           <input type="date" className={`${inputClass} mt-1`} value={from} onChange={(e) => setFrom(e.target.value)} />
@@ -50,19 +67,30 @@ export default function SalesPage() {
         <label className="text-sm">إلى تاريخ
           <input type="date" className={`${inputClass} mt-1`} value={to} onChange={(e) => setTo(e.target.value)} />
         </label>
+        <div className="flex gap-2">
+          <button type="button" className={btnGhost} onClick={() => setQuickRange(0)}>اليوم</button>
+          <button type="button" className={btnGhost} onClick={() => setQuickRange(1)}>أمس</button>
+          <button type="button" className={btnGhost} onClick={() => setQuickRange(7)}>آخر أسبوع</button>
+          {(from || to) && <button type="button" className={btnGhost} onClick={() => { setFrom(""); setTo(""); }}>مسح التاريخ</button>}
+        </div>
       </div>
       {notice && <div className="mb-4"><Alert kind="ok">{notice}</Alert></div>}
       {error && <div className="mb-4"><Alert kind="error">{error}</Alert></div>}
+      {rows.length >= 200 && (
+        <div className="mb-4"><Alert kind="warn">بتعرض آخر 200 فاتورة فقط — ضيّق نطاق البحث أو التاريخ لو مش لاقي فاتورة معيّنة.</Alert></div>
+      )}
 
       <div className={`${cardClass} overflow-x-auto`}>
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40"><tr>
             <th className="px-4 py-2 text-start">رقم الفاتورة</th><th className="px-4 py-2 text-start">التاريخ</th>
             <th className="px-4 py-2 text-start">البنود</th><th className="px-4 py-2 text-start">الإجمالي</th>
-            <th className="px-4 py-2 text-start">العميل</th><th className="px-4 py-2 text-start">المرتجع</th><th className="px-4 py-2 text-start">الدفع</th><th className="w-16" />
+            <th className="px-4 py-2 text-start">العميل</th><th className="px-4 py-2 text-start">المرتجع</th>
+            <th className="px-4 py-2 text-start">الحالة</th><th className="px-4 py-2 text-start">الدفع</th>
+            <th className="px-4 py-2 text-start">الكاشير</th><th className="w-16" />
           </tr></thead>
           <tbody>
-            {rows.length === 0 && <tr><td colSpan={8} className="px-4 py-10 text-center text-slate-500">لا توجد فواتير</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={10} className="px-4 py-10 text-center text-slate-500">لا توجد فواتير</td></tr>}
             {rows.map((r) => (
               <tr key={r.id} className="border-t border-slate-100 dark:border-slate-700">
                 <td className="px-4 py-2 text-end font-medium" dir="ltr">{r.invoiceNo}</td>
@@ -72,10 +100,21 @@ export default function SalesPage() {
                 <td className="px-4 py-2">{r.customerName ?? "—"}</td>
                 <td className="px-4 py-2">{r.returnedMinor > 0 ? <span className="text-amber-600">{formatMoney(r.returnedMinor)}</span> : "—"}</td>
                 <td className="px-4 py-2">{r.paymentStatus === "paid" ? "مدفوعة" : r.paymentStatus === "partial" ? "جزئي" : "غير مدفوعة"}</td>
+                <td className="px-4 py-2">{paymentSummary(r.paymentMethods)}</td>
+                <td className="px-4 py-2">{r.cashierName ?? "—"}</td>
                 <td className="px-2 text-end"><IconBtnRow><IconBtn label="عرض" onClick={() => open(r.id)}><Eye size={16} /></IconBtn></IconBtnRow></td>
               </tr>
             ))}
           </tbody>
+          {rows.length > 0 && (
+            <tfoot>
+              <tr className="border-t-2 border-slate-200 font-semibold dark:border-slate-600">
+                <td className="px-4 py-2" colSpan={3}>إجمالي المعروض ({rows.length.toLocaleString("en-US")} فاتورة)</td>
+                <td className="px-4 py-2">{formatMoney(displayedTotal)}</td>
+                <td colSpan={6} />
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
 
