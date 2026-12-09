@@ -143,12 +143,40 @@ pub async fn discard_suspended_sale(state: State<'_, AppState>, id: String) -> R
 
 #[tauri::command]
 pub async fn adjust_stock_many(state: State<'_, AppState>, inputs: Vec<AdjustInput>) -> Result<(), AppError> {
-    crate::commands::guard(&state, "adjust_stock_many").await?;
-    inventory::adjust_many(&state.db, &inputs).await
+    let actor = crate::commands::guard_actor(&state, "adjust_stock_many").await?;
+    inventory::adjust_many(&state.db, &inputs).await?;
+    crate::modules::auth::audit::log(
+        &state.db,
+        &crate::modules::auth::audit::Entry {
+            user_id: Some(&actor.user_id),
+            username: &actor.username,
+            event: "stock_adjusted",
+            entity: "inventory",
+            entity_id: "",
+            detail: &format!("تسوية مخزون جماعية: {} صنف", inputs.len()),
+            ..Default::default()
+        },
+    )
+    .await;
+    Ok(())
 }
 
 #[tauri::command]
 pub async fn adjust_stock(state: State<'_, AppState>, input: AdjustInput) -> Result<(), AppError> {
-    crate::commands::guard(&state, "adjust_stock").await?;
-    inventory::adjust(&state.db, &input).await
+    let actor = crate::commands::guard_actor(&state, "adjust_stock").await?;
+    inventory::adjust(&state.db, &input).await?;
+    crate::modules::auth::audit::log(
+        &state.db,
+        &crate::modules::auth::audit::Entry {
+            user_id: Some(&actor.user_id),
+            username: &actor.username,
+            event: "stock_adjusted",
+            entity: "product",
+            entity_id: &input.product_id,
+            detail: &format!("{} {} ({})", if input.direction == "increase" { "زيادة" } else { "نقص" }, input.qty, input.note),
+            ..Default::default()
+        },
+    )
+    .await;
+    Ok(())
 }

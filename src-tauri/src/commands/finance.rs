@@ -21,7 +21,15 @@ pub async fn current_cash_session(state: State<'_, AppState>) -> Result<Option<S
 #[tauri::command]
 pub async fn close_cash_session(state: State<'_, AppState>, id: String, counted: String, note: Option<String>) -> Result<SessionSummary, AppError> {
     let actor = crate::commands::guard_actor(&state, "close_cash_session").await?;
-    sessions::close_as(&state.db, &id, &counted, note.as_deref().unwrap_or(""), Some(&actor.user_id)).await
+    let summary = sessions::close_as(&state.db, &id, &counted, note.as_deref().unwrap_or(""), Some(&actor.user_id)).await?;
+    // نسجّل إقفال الوردية دايمًا، ونوضّح في التفصيل لو فيه فرق (عجز/زيادة) عشان يبان
+    // في سجل التدقيق بدل ما يفضل مدفون في جدول الورديات بس.
+    let detail = match summary.difference_minor {
+        Some(0) | None => "بدون فرق".to_string(),
+        Some(d) => format!("فرق {} (المتوقع {}, المعدود {})", d, summary.expected_cash_minor, summary.counted_cash_minor.unwrap_or(0)),
+    };
+    crate::commands::audit_action(&state, &actor, "shift_closed", "cash_session", &format!("{id}: {detail}")).await;
+    Ok(summary)
 }
 #[tauri::command]
 pub async fn list_cash_sessions(state: State<'_, AppState>) -> Result<Vec<SessionSummary>, AppError> {

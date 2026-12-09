@@ -74,10 +74,12 @@ pub struct AuditRow {
 
 pub async fn list(pool: &SqlitePool, f: &AuditFilter) -> Result<Vec<AuditRow>, AppError> {
     let limit = f.limit.unwrap_or(500).clamp(1, 5000);
+    // from/to تواريخ محلية (YYYY-MM-DD) من الواجهة؛ created_at مخزّن UTC، فالمقارنة
+    // لازم تحوّله لتوقيت الجهاز المحلي أولًا، وإلا فلتر "اليوم" يفوّت أو يضيف ساعات غلط.
     let rows = sqlx::query_as::<_, AuditRow>(
         "SELECT id, created_at, user_id, username, event, entity, entity_id, detail, approved_by, success \
          FROM audit_log \
-         WHERE (?1 IS NULL OR created_at >= ?1) AND (?2 IS NULL OR created_at <= ?2) \
+         WHERE (?1 IS NULL OR date(created_at, 'localtime') >= ?1) AND (?2 IS NULL OR date(created_at, 'localtime') <= ?2) \
            AND (?3 IS NULL OR user_id = ?3) AND (?4 IS NULL OR event = ?4) \
            AND (?5 = 0 OR success = 0) \
          ORDER BY id DESC LIMIT ?6",

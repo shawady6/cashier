@@ -72,8 +72,37 @@ pub async fn preview_product_prices(state: State<'_, AppState>, input: products:
 
 #[tauri::command]
 pub async fn save_product(state: State<'_, AppState>, input: ProductInput) -> Result<String, AppError> {
-    crate::commands::guard(&state, "save_product").await?;
-    products::save(&state.db, &input).await
+    let actor = crate::commands::guard_actor(&state, "save_product").await?;
+    // نسجّل تغيير السعر الأساسي (شراء/بيع) في سجل التدقيق — نقارن القديم بالجديد قبل الحفظ
+    // لأن الحفظ بيكتب فوق القيم القديمة مباشرة.
+    let old = match &input.id {
+        Some(id) => products::get(&state.db, id).await.ok(),
+        None => None,
+    };
+    let id = products::save(&state.db, &input).await?;
+    if let Some(old) = old {
+        let new_purchase = crate::app_core::money::parse_minor(&input.purchase_price).unwrap_or(old.purchase_price);
+        let new_sale = crate::app_core::money::parse_minor(&input.sale_price).unwrap_or(old.sale_price);
+        if new_purchase != old.purchase_price || new_sale != old.sale_price {
+            crate::modules::auth::audit::log(
+                &state.db,
+                &crate::modules::auth::audit::Entry {
+                    user_id: Some(&actor.user_id),
+                    username: &actor.username,
+                    event: "price_changed",
+                    entity: "product",
+                    entity_id: &id,
+                    detail: &format!(
+                        "شراء {} → {}، بيع {} → {}",
+                        old.purchase_price, new_purchase, old.sale_price, new_sale
+                    ),
+                    ..Default::default()
+                },
+            )
+            .await;
+        }
+    }
+    Ok(id)
 }
 
 #[tauri::command]

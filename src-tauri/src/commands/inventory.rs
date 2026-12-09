@@ -116,8 +116,17 @@ pub async fn cancel_purchase_draft(state: State<'_, AppState>, id: String) -> Re
 }
 #[tauri::command]
 pub async fn add_supplier_payment(state: State<'_, AppState>, input: SupplierPaymentInput) -> Result<String, AppError> {
-    crate::commands::guard(&state, "add_supplier_payment").await?;
-    purchases::add_payment(&state.db, &input).await
+    let actor = crate::commands::guard_actor(&state, "add_supplier_payment").await?;
+    let id = purchases::add_payment(&state.db, &input).await?;
+    crate::commands::audit_action(
+        &state,
+        &actor,
+        "supplier_payment",
+        "purchase",
+        &format!("فاتورة {}: دفعة {} ({})", input.purchase_id, input.amount, input.method),
+    )
+    .await;
+    Ok(id)
 }
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]

@@ -56,8 +56,10 @@ export default function AuditSection() {
         await api.listAudit({
           userId: userId || undefined,
           event: event || undefined,
-          from: from ? `${from}T00:00:00Z` : undefined,
-          to: to ? `${to}T23:59:59Z` : undefined,
+          // التاريخ بيتبعت زي ما هو (YYYY-MM-DD محلي) والباك إند بيقارنه بتوقيت الجهاز
+          // المحلي، مش UTC — عشان فلتر "اليوم" ميفوّتش أو يضيف أحداث من يوم تاني.
+          from: from || undefined,
+          to: to || undefined,
           onlyFailures: failures,
           limit: 500,
         }),
