@@ -5,6 +5,12 @@ import ChangePasswordForm from "../Auth/ChangePasswordForm";
 import { api } from "../../services/api";
 import { useAuthStore } from "../../store/authStore";
 
+// أرقام عربية-هندية (٠-٩) إلى أرقام لاتينية، نفس التطبيع المستخدم في الـ Rust
+// (ascii_digits) حتى لا تُمسح أرقام الـ PIN بصمت لو المستخدم كتبها بلوحة مفاتيح عربية.
+function toAsciiDigits(s: string): string {
+  return s.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
+}
+
 /** حسابي: تغيير الباسورد والـ PIN، ومفتاح الاستعادة للمالك. */
 export default function SecuritySection() {
   const { session, status, logout, lock } = useAuthStore();
@@ -13,6 +19,7 @@ export default function SecuritySection() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [newKey, setNewKey] = useState<string | null>(null);
   const [keyPw, setKeyPw] = useState("");
+  const [keyMsg, setKeyMsg] = useState<string | null>(null);
 
   async function savePin(clear: boolean) {
     try {
@@ -26,12 +33,12 @@ export default function SecuritySection() {
   }
 
   async function rotate() {
+    setKeyMsg(null);
     try {
       setNewKey(await api.authRotateRecovery(keyPw));
       setKeyPw("");
-      setMsg(null);
     } catch (e) {
-      setMsg({ ok: false, text: String(e) });
+      setKeyMsg(String(e));
     }
   }
 
@@ -66,7 +73,15 @@ export default function SecuritySection() {
             </label>
             <label className="text-sm">
               الـ PIN الجديد
-              <input dir="ltr" inputMode="numeric" maxLength={6} className={`${inputClass} mt-1`} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} autoComplete="off" />
+              <input
+                dir="ltr"
+                inputMode="numeric"
+                maxLength={6}
+                className={`${inputClass} mt-1`}
+                value={pin}
+                onChange={(e) => setPin(toAsciiDigits(e.target.value).replace(/[^0-9]/g, ""))}
+                autoComplete="off"
+              />
             </label>
           </div>
           <div className="flex gap-2">
@@ -84,6 +99,7 @@ export default function SecuritySection() {
         <div className="space-y-3">
           <h4 className="font-semibold">مفتاح الاستعادة</h4>
           <p className="text-xs text-slate-500">إنشاء مفتاح جديد يبطل القديم. احفظه بعيدًا عن الجهاز.</p>
+          {keyMsg && <Alert kind="error">{keyMsg}</Alert>}
           {newKey ? (
             <div dir="ltr" className="select-all rounded-xl bg-slate-100 p-4 text-center font-mono text-lg tracking-wider dark:bg-slate-900">
               {newKey}

@@ -9,6 +9,7 @@ use super::password::{self, dummy_verify, normalize_key, validate_password, vali
 use super::perms;
 use super::session::{Actor, SessionStore};
 use crate::app_core::error::AppError;
+use crate::app_core::text::ascii_digits;
 
 const DELAYS: [i64; 3] = [30, 120, 900];
 const BAD_LOGIN: &str = "اسم المستخدم أو الباسورد غير صحيح";
@@ -210,19 +211,23 @@ async fn login_inner(pool: &SqlitePool, store: &SessionStore, username: &str, se
     }
     check_throttle(pool, &uname, now).await?;
     let user = find_user(pool, &uname).await?;
+    // الـ PIN أرقام فقط، فنطبّع الأرقام العربية-الهندية لأرقام لاتينية قبل المقارنة
+    // (نفس المعيار المستخدم عند تعيين الـ PIN في set_own_pin) حتى يشتغل الدخول
+    // بنفس الطريقة أيًا كانت لوحة المفاتيح المستخدمة.
+    let normalized = if pin { ascii_digits(secret) } else { secret.to_string() };
     let ok = match &user {
         Some(u) if u.is_active => {
             let stored = if pin { u.pin_hash.as_deref() } else { Some(u.password_hash.as_str()) };
             match stored {
-                Some(h) => password::verify(secret, h),
+                Some(h) => password::verify(&normalized, h),
                 None => {
-                    dummy_verify(secret);
+                    dummy_verify(&normalized);
                     false
                 }
             }
         }
         _ => {
-            dummy_verify(secret);
+            dummy_verify(&normalized);
             false
         }
     };
@@ -263,7 +268,11 @@ pub async fn unlock(pool: &SqlitePool, store: &SessionStore, secret: &str, now: 
         .fetch_one(pool)
         .await?;
     check_throttle(pool, &uname, now).await?;
-    let ok = password::verify(secret, &ph) || pin.as_deref().map(|p| password::verify(secret, p)).unwrap_or(false);
+    // لو الدخول كان بالـ PIN وطبّع المستخدم أرقام عربية-هندية، نحاول بنفس التطبيع
+    // المستخدم وقت تعيين الـ PIN (set_own_pin) بجانب المحاولة الخام.
+    let normalized_pin = ascii_digits(secret);
+    let ok = password::verify(secret, &ph)
+        || pin.as_deref().map(|p| password::verify(secret, p) || password::verify(&normalized_pin, p)).unwrap_or(false);
     if !ok {
         record_failure(pool, &uname, now).await?;
         audit::log(pool, &Entry { user_id: Some(&uid), username: &uname, event: "unlock_failed", failed: true, ..Default::default() }).await;
@@ -310,8 +319,9 @@ pub async fn set_own_pin(pool: &SqlitePool, actor: &Actor, password_now: &str, p
     }
     let hash = match pin {
         Some(p) => {
-            validate_pin(p)?;
-            Some(password::hash(p)?)
+            let norm = ascii_digits(p);
+            validate_pin(&norm)?;
+            Some(password::hash(&norm)?)
         }
         None => None,
     };

@@ -170,6 +170,25 @@ async fn pin_login_blocks_sensitive_actions() {
 }
 
 #[tokio::test]
+async fn pin_accepts_arabic_indic_digits_when_set_or_typed_at_login() {
+    let pool = memory_pool().await;
+    let (oid, _) = owner(&pool).await;
+    let oa = actor(&pool, &oid).await;
+    let store = SessionStore::new();
+
+    // تعيين PIN بأرقام عربية-هندية يُخزَّن ويُستخدم كأنه أرقام لاتينية.
+    set_own_pin(&pool, &oa, "Strong-Pass-1", Some("٤٨٢١"), T0).await.unwrap();
+    login_pin(&pool, &store, "owner", "4821", T0).await.unwrap();
+    assert!(store.authorize(&pool, "checkout", T0 + 1).await.is_ok());
+
+    // وبالعكس: PIN اتسجل بأرقام لاتينية، لكن المستخدم بيكتب أرقام عربية-هندية عند الدخول.
+    set_own_pin(&pool, &oa, "Strong-Pass-1", Some("7531"), T0 + 2).await.unwrap();
+    let store2 = SessionStore::new();
+    login_pin(&pool, &store2, "owner", "٧٥٣١", T0 + 3).await.unwrap();
+    assert!(store2.authorize(&pool, "checkout", T0 + 4).await.is_ok());
+}
+
+#[tokio::test]
 async fn change_own_password_flow() {
     let pool = memory_pool().await;
     let (oid, _) = owner(&pool).await;
