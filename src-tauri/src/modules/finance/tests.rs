@@ -82,6 +82,17 @@ async fn expense_void_reverses_cash_and_is_immutable() {
 }
 
 #[tokio::test]
+async fn expense_total_is_a_real_sum_not_just_the_displayed_500_rows() {
+    let (pool, _) = setup().await;
+    for _ in 0..501 {
+        expenses::create(&pool, &ExpenseInput { category_id: "e1a00000-0000-4000-8000-000000000001".into(), amount: "1".into(), method: "cash".into(), description: String::new() }).await.unwrap();
+    }
+    let r = expenses::list(&pool, &Default::default()).await.unwrap();
+    assert_eq!(r.rows.len(), 500, "العرض محدود بـ500 صف");
+    assert_eq!(r.total_minor, 501 * 100, "الإجمالي لازم يشمل الـ501 كلهم مش أول 500 بس");
+}
+
+#[tokio::test]
 async fn credit_sale_requires_customer_and_respects_limit() {
     let (pool, p) = setup().await;
     assert!(sales::checkout(&pool, &cart(&p, "2", "10", None)).await.is_err()); // آجل بدون عميل

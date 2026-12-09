@@ -184,11 +184,9 @@ fn valid_date(s: &str) -> bool {
     s.len() == 10 && s.chars().enumerate().all(|(i, c)| if i == 4 || i == 7 { c == '-' } else { c.is_ascii_digit() })
 }
 
-pub async fn list(pool: &SqlitePool, f: &ExpenseFilter) -> Result<ExpenseReport, AppError> {
-    let mut qb: QueryBuilder<Sqlite> = QueryBuilder::new(
-        "SELECT e.id, c.name_ar AS category_name, e.amount_minor, e.method, e.description, e.created_at, e.voided_at, e.void_reason \
-         FROM expenses e JOIN expense_categories c ON c.id = e.category_id WHERE 1 = 1",
-    );
+/// شرط WHERE نفسه يُستخدم في استعلام العرض (المحدود بـ 500) وفي استعلام الإجمالي
+/// (بدون حد)، عشان الإجمالي يفضل صحيح حتى لو عدد المصروفات في الفلتر أكتر من 500.
+fn push_filters<'a>(qb: &mut QueryBuilder<'a, Sqlite>, f: &'a ExpenseFilter) {
     if let Some(c) = f.category_id.as_ref().filter(|c| !c.is_empty()) {
         qb.push(" AND e.category_id = ").push_bind(c.clone());
     }
@@ -198,8 +196,24 @@ pub async fn list(pool: &SqlitePool, f: &ExpenseFilter) -> Result<ExpenseReport,
     if let Some(d) = f.date_to.as_ref().filter(|d| valid_date(d)) {
         qb.push(" AND date(e.created_at, 'localtime') <= ").push_bind(d.clone());
     }
+}
+
+pub async fn list(pool: &SqlitePool, f: &ExpenseFilter) -> Result<ExpenseReport, AppError> {
+    let mut qb: QueryBuilder<Sqlite> = QueryBuilder::new(
+        "SELECT e.id, c.name_ar AS category_name, e.amount_minor, e.method, e.description, e.created_at, e.voided_at, e.void_reason \
+         FROM expenses e JOIN expense_categories c ON c.id = e.category_id WHERE 1 = 1",
+    );
+    push_filters(&mut qb, f);
     qb.push(" ORDER BY e.created_at DESC, e.rowid DESC LIMIT 500");
     let rows = qb.build_query_as::<ExpenseRow>().fetch_all(pool).await?;
-    let total_minor = rows.iter().filter(|r| r.voided_at.is_none()).map(|r| r.amount_minor).sum();
+
+    // إجمالي حقيقي من القاعدة على كل الصفوف المطابقة للفلتر (مش بس أول 500 المعروضة).
+    let mut sum_qb: QueryBuilder<Sqlite> = QueryBuilder::new(
+        "SELECT COALESCE(SUM(e.amount_minor), 0) FROM expenses e JOIN expense_categories c ON c.id = e.category_id \
+         WHERE e.voided_at IS NULL",
+    );
+    push_filters(&mut sum_qb, f);
+    let total_minor: i64 = sum_qb.build_query_scalar::<i64>().fetch_one(pool).await?;
+
     Ok(ExpenseReport { rows, total_minor })
 }
