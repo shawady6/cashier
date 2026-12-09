@@ -544,6 +544,8 @@ export const api = {
   getAppInfo: () => invoke<AppInfo>("get_app_info"),
   getDbHealth: () => invoke<DbHealth>("get_db_health"),
   getSettings: () => invoke<Record<string, string>>("get_settings"),
+  /** نسخة مصغّرة (الوضع الداكن/الفاتح فقط) متاحة قبل تسجيل الدخول، لرسم شاشة الدخول بالمظهر الصحيح. */
+  getPublicSettings: () => invoke<Record<string, string>>("get_public_settings"),
   setSetting: (key: string, value: string) => invoke<void>("set_setting", { key, value }),
   getMyPrefs: () => invoke<Record<string, string>>("get_my_prefs"),
   setMyPref: (key: string, value: string) => invoke<void>("set_my_pref", { key, value }),

@@ -66,6 +66,16 @@ pub async fn get_all(pool: &SqlitePool) -> Result<HashMap<String, String>, AppEr
     Ok(rows.into_iter().collect())
 }
 
+/// الإعدادات القابلة للعرض قبل تسجيل الدخول فقط — لازمة لرسم شاشة الدخول نفسها
+/// (الوضع الداكن/الفاتح) بدون ما نكشف كل إعدادات المتجر (الضريبة، الطابعة، مسارات
+/// النسخ الاحتياطي...) لأي حد قبل ما يثبت هويته.
+pub const PUBLIC_KEYS: &[&str] = &["theme"];
+
+pub async fn get_public(pool: &SqlitePool) -> Result<HashMap<String, String>, AppError> {
+    let all = get_all(pool).await?;
+    Ok(all.into_iter().filter(|(k, _)| PUBLIC_KEYS.contains(&k.as_str())).collect())
+}
+
 pub async fn set(pool: &SqlitePool, key: &str, value: &str) -> Result<(), AppError> {
     if !ALLOWED_KEYS.contains(&key) {
         return Err(AppError::Validation(format!("إعداد غير معروف: {key}")));

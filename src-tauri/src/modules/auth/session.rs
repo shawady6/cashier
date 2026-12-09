@@ -39,6 +39,12 @@ impl Actor {
     pub fn has(&self, perm: &str) -> bool {
         self.perms.contains(perm)
     }
+
+    /// حساب المالك له حماية إضافية لا تكفيها صلاحية `users` العادية: إنشاء مالك جديد،
+    /// إعادة تعيين باسورد المالك، أو تعطيله، كلها تتطلب إن المنفّذ نفسه مالك.
+    pub fn is_owner(&self) -> bool {
+        self.role_id == super::users::OWNER_ROLE
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]

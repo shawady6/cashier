@@ -1,4 +1,4 @@
-import { Eye, Pencil, Plus } from "lucide-react";
+import { Eye, EyeOff, Pencil, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
@@ -15,6 +15,9 @@ export default function CountsTab() {
   const [newWh, setNewWh] = useState<string | null>(null);
   const [detail, setDetail] = useState<CountDetail | null>(null);
   const [vals, setVals] = useState<Record<string, string>>({});
+  // جرد أعمى بالافتراضي: مين بيدخل الأرقام ميشوفش رصيد النظام ولا الفرق وهو لسه بيعدّ،
+  // عشان يكون العد مستقل فعلًا. المراجع يقدر يظهرهم عمدًا للمراجعة بعد الإدخال.
+  const [reveal, setReveal] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -29,6 +32,7 @@ export default function CountsTab() {
     try {
       const d = await api.getCount(id);
       setDetail(d);
+      setReveal(d.header.status !== "open");
       setVals(Object.fromEntries(d.items.map((i) => [i.id, i.countedQtyMilli == null ? "" : milliToInput(i.countedQtyMilli)])));
     } catch (e) {
       setError(String(e));
@@ -110,9 +114,22 @@ export default function CountsTab() {
         <Modal title={`جرد ${detail.header.countNo} — ${detail.header.warehouseName}`} onClose={() => setDetail(null)} wide>
           <div className="space-y-3">
             {error && <Alert kind="error">{error}</Alert>}
+            {editable && (
+              <button type="button" className={`${btnGhost} text-xs`} onClick={() => setReveal((r) => !r)}>
+                {reveal ? <EyeOff size={14} /> : <Eye size={14} />}
+                {reveal ? "إخفاء رصيد النظام (عدّ أعمى)" : "إظهار رصيد النظام (للمراجعة)"}
+              </button>
+            )}
             <div className="max-h-[55vh] overflow-y-auto">
               <table className="w-full text-sm">
-                <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40"><tr><th className="p-2 text-start">الصنف</th><th className="p-2 text-start">رصيد النظام</th><th className="p-2 text-start">المعدود</th><th className="p-2 text-start">الفرق</th></tr></thead>
+                <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40">
+                  <tr>
+                    <th className="p-2 text-start">الصنف</th>
+                    {reveal && <th className="p-2 text-start">رصيد النظام</th>}
+                    <th className="p-2 text-start">المعدود</th>
+                    {reveal && <th className="p-2 text-start">الفرق</th>}
+                  </tr>
+                </thead>
                 <tbody>
                   {detail.items.map((i) => {
                     const v = vals[i.id] ?? "";
@@ -120,11 +137,11 @@ export default function CountsTab() {
                     return (
                       <tr key={i.id} className="border-t border-slate-100 dark:border-slate-700">
                         <td className="p-2">{i.nameAr}{i.variantName ? ` — ${i.variantName}` : ""}</td>
-                        <td className="p-2">{formatQty(i.systemQtyMilli)} {i.baseUnitName}</td>
+                        {reveal && <td className="p-2">{formatQty(i.systemQtyMilli)} {i.baseUnitName}</td>}
                         <td className="p-2 w-32">
                           <input className={inputClass} dir="ltr" inputMode="decimal" disabled={!editable} value={v} onChange={(e) => setVals((s) => ({ ...s, [i.id]: e.target.value }))} />
                         </td>
-                        <td className="p-2 text-end" dir="ltr">{counted == null ? "" : formatQty(counted - i.systemQtyMilli)}</td>
+                        {reveal && <td className="p-2 text-end" dir="ltr">{counted == null ? "" : formatQty(counted - i.systemQtyMilli)}</td>}
                       </tr>
                     );
                   })}

@@ -28,10 +28,18 @@ function Home() {
 
 export default function App() {
   const load = useSettingsStore((s) => s.load);
+  const loadPublic = useSettingsStore((s) => s.loadPublic);
+  const session = useAuthStore((s) => s.session);
+
+  // قبل الدخول: مظهر عام بس (الوضع الداكن/الفاتح) لرسم شاشة الدخول. بعد الدخول:
+  // كل الإعدادات (get_settings بقى يتطلب جلسة، راجع إصلاحات الأمان في المراجعة).
+  useEffect(() => {
+    void loadPublic();
+  }, [loadPublic]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (session) void load();
+  }, [session, load]);
 
   return (
     <AuthGate>

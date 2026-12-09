@@ -382,8 +382,10 @@ pub async fn save_user(pool: &SqlitePool, actor: &Actor, input: &UserInput) -> R
     if role_exists.is_none() {
         return bad("الدور غير موجود");
     }
-    if input.role_id == OWNER_ROLE && !actor.has("users") {
-        return bad("غير مسموح");
+    // ترقية مستخدم لدور المالك تتطلب إن المنفّذ نفسه مالك — صلاحية "users" العامة
+    // (اللي ممكن تُمنح لدور مدير) لا تكفي لمنح أعلى صلاحية في النظام.
+    if input.role_id == OWNER_ROLE && !actor.is_owner() {
+        return bad("غير مسموح: ترقية مستخدم لدور المالك تتطلب حساب مالك");
     }
     let dup: Option<String> = sqlx::query_scalar("SELECT id FROM users WHERE username = ?1").bind(&uname).fetch_optional(pool).await?;
     match &input.id {
@@ -421,6 +423,10 @@ pub async fn save_user(pool: &SqlitePool, actor: &Actor, input: &UserInput) -> R
             if old_role == OWNER_ROLE && input.role_id != OWNER_ROLE && active == 1 && active_owner_count(pool, Some(id)).await? == 0 {
                 return bad("لا يمكن تغيير دور آخر مالك");
             }
+            // تعديل بيانات حساب مالك قائم (حتى الاسم أو اسم المستخدم) يتطلب إن المنفّذ نفسه مالك.
+            if old_role == OWNER_ROLE && !actor.is_owner() {
+                return bad("غير مسموح: تعديل حساب مالك يتطلب حساب مالك");
+            }
             sqlx::query("UPDATE users SET username = ?1, display_name = ?2, role_id = ?3 WHERE id = ?4")
                 .bind(&uname)
                 .bind(display)
@@ -441,6 +447,10 @@ pub async fn set_user_active(pool: &SqlitePool, actor: &Actor, id: &str, active:
         .fetch_optional(pool)
         .await?
         .ok_or_else(|| AppError::Validation("المستخدم غير موجود".into()))?;
+    // تفعيل أو تعطيل حساب مالك (أي مالك، مش بس الأخير) يتطلب إن المنفّذ نفسه مالك.
+    if role == OWNER_ROLE && !actor.is_owner() {
+        return bad("غير مسموح: تفعيل/تعطيل حساب مالك يتطلب حساب مالك");
+    }
     if !active {
         if id == actor.user_id {
             return bad("لا يمكنك تعطيل حسابك الحالي");
@@ -456,11 +466,15 @@ pub async fn set_user_active(pool: &SqlitePool, actor: &Actor, id: &str, active:
 
 /// إعادة تعيين باسورد مستخدم (للمدير/المالك). يمكن إجباره على التغيير عند أول دخول.
 pub async fn reset_password(pool: &SqlitePool, actor: &Actor, id: &str, new: &str, must_change: bool) -> Result<(), AppError> {
-    let uname: String = sqlx::query_scalar("SELECT username FROM users WHERE id = ?1")
+    let (uname, role): (String, String) = sqlx::query_as("SELECT username, role_id FROM users WHERE id = ?1")
         .bind(id)
         .fetch_optional(pool)
         .await?
         .ok_or_else(|| AppError::Validation("المستخدم غير موجود".into()))?;
+    // إعادة تعيين باسورد مالك تتطلب إن المنفّذ نفسه مالك، حتى لو عنده صلاحية "users" العامة.
+    if role == OWNER_ROLE && !actor.is_owner() {
+        return bad("غير مسموح: إعادة تعيين باسورد مالك تتطلب حساب مالك");
+    }
     validate_password(new, &uname, min_password_len(pool).await)?;
     let h = password::hash(new)?;
     sqlx::query("UPDATE users SET password_hash = ?1, must_change_password = ?2, password_changed_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ?3")

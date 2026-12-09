@@ -75,6 +75,7 @@ pub fn run() {
             commands::get_app_info,
             commands::get_db_health,
             commands::get_settings,
+            commands::get_public_settings,
             commands::set_setting,
             commands::list_business_profiles,
             commands::list_lookups,

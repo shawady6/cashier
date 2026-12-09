@@ -10,6 +10,8 @@ interface SettingsState {
   loaded: boolean;
   error: string | null;
   load: () => Promise<void>;
+  /** قبل تسجيل الدخول فقط: الوضع الداكن/الفاتح لرسم شاشة الدخول بالمظهر الصحيح. */
+  loadPublic: () => Promise<void>;
   update: (key: string, value: string) => Promise<void>;
 }
 
@@ -24,6 +26,14 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       set({ settings, loaded: true, error: null });
     } catch (e) {
       set({ error: String(e), loaded: true });
+    }
+  },
+  loadPublic: async () => {
+    try {
+      const pub = await api.getPublicSettings();
+      applyTheme(pub.theme ?? "light");
+    } catch {
+      // شاشة الدخول تفضل بالمظهر الافتراضي لو الاستدعاء فشل لأي سبب.
     }
   },
   update: async (key, value) => {

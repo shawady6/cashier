@@ -5,6 +5,7 @@ import PageHeader from "../../components/PageHeader";
 import StatCard from "../../components/StatCard";
 import { btnGhost, btnPrimary, cardClass } from "../../components/ui";
 import { formatBp, formatMoney, formatQty } from "../../lib/format";
+import { useAuthStore } from "../../store/authStore";
 import {
   api,
   type DateRange,
@@ -40,6 +41,8 @@ const empty: Data = { today: null, yesterday: null, week: null, top: [], pnl: nu
 export default function Dashboard() {
   const [d, setD] = useState<Data>(empty);
   const [now] = useState(() => new Date());
+  // جرد أعمى: مين ماعندوش "view_cost" ميشوفش النقدية المتوقعة قبل ما يقفل الوردية بنفسه.
+  const canSeeExpected = useAuthStore((s) => s.session?.permissions.includes("view_cost") ?? false);
 
   useEffect(() => {
     const today = day(now);
@@ -96,7 +99,11 @@ export default function Dashboard() {
           hint={d.yesterday ? `أمس: ${formatMoney(d.yesterday.profitMinor)}` : undefined}
         />
         <StatCard label="مصروفات اليوم" value={d.pnl ? formatMoney(d.pnl.expensesMinor) : "…"} />
-        <StatCard label="النقدية المتوقعة في الدرج" value={d.session ? formatMoney(d.session.expectedCashMinor) : "لا توجد وردية مفتوحة"} />
+        {canSeeExpected ? (
+          <StatCard label="النقدية المتوقعة في الدرج" value={d.session ? formatMoney(d.session.expectedCashMinor) : "لا توجد وردية مفتوحة"} />
+        ) : (
+          <StatCard label="حالة الوردية" value={d.session ? "مفتوحة" : "لا توجد وردية مفتوحة"} />
+        )}
         <StatCard label="قيمة المخزون" value={d.inventory ? formatMoney(d.inventory.totalValueMinor) : "…"} />
       </div>
 

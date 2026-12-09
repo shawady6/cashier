@@ -52,7 +52,9 @@ pub const COMMAND_POLICY: &[(&str, Rule)] = &[
     // النظام
     ("get_app_info", Rule::Open),
     ("get_db_health", Rule::Login),
-    ("get_settings", Rule::Open),
+    // إعدادات المتجر كاملة (ضريبة، طابعة، مسارات نسخ احتياطي...) لا تُعرض إلا بعد الدخول.
+    ("get_settings", Rule::Login),
+    ("get_public_settings", Rule::Open),
     ("set_setting", Rule::Login), // الصلاحية الفعلية حسب المفتاح داخل الأمر
     ("list_business_profiles", Rule::Open),
     // الدخول والمستخدمون
@@ -181,6 +183,16 @@ pub fn rule_for(cmd: &str) -> Option<Rule> {
 }
 
 /// الصلاحية المطلوبة لتغيير إعداد معيّن.
+/// `root` و`backups` فيهم قاعدة البيانات الحيّة أو نسخها، فيحتاجوا صلاحية "backup"؛
+/// `reports` يحتاج صلاحية "reports" فقط. مُستخدَمة من أمر `open_app_folder`.
+pub fn app_folder_permission(folder: crate::modules::files::AppFolder) -> &'static str {
+    use crate::modules::files::AppFolder;
+    match folder {
+        AppFolder::Root | AppFolder::Backups => "backup",
+        AppFolder::Reports => "reports",
+    }
+}
+
 pub fn setting_permission(key: &str) -> &'static str {
     if key == "theme" {
         return "sell"; // تفضيل عرض فقط
@@ -193,5 +205,18 @@ pub fn setting_permission(key: &str) -> &'static str {
         "advanced"
     } else {
         "settings"
+    }
+}
+
+#[cfg(test)]
+mod folder_permission_tests {
+    use super::app_folder_permission;
+    use crate::modules::files::AppFolder;
+
+    #[test]
+    fn root_and_backups_need_backup_permission_reports_needs_reports() {
+        assert_eq!(app_folder_permission(AppFolder::Root), "backup");
+        assert_eq!(app_folder_permission(AppFolder::Backups), "backup");
+        assert_eq!(app_folder_permission(AppFolder::Reports), "reports");
     }
 }

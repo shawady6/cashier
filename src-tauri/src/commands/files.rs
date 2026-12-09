@@ -72,10 +72,17 @@ pub async fn pick_backup_file(state: State<'_, AppState>, app: AppHandle) -> Res
 }
 
 /// يفتح أحد مجلدات البرنامج المعروفة فقط في مستكشف ويندوز، وليس أي مسار.
+/// `root` و`backups` فيهم قاعدة البيانات الحيّة أو نسخها، فيحتاجوا صلاحية "backup"؛
+/// `reports` يحتاج صلاحية "reports" فقط — بدل ما أي مستخدم مسجّل يقدر يفتح مجلد
+/// بيانات البرنامج كله (ويشوف/ينسخ ملف القاعدة) بدون أي صلاحية.
 #[tauri::command]
 pub async fn open_app_folder(app: AppHandle, state: State<'_, AppState>, kind: String) -> Result<(), AppError> {
-    crate::commands::guard(&state, "open_app_folder").await?;
     let folder = AppFolder::parse(&kind).ok_or_else(|| AppError::Validation("مجلد غير معروف".into()))?;
+    let actor = crate::commands::guard_actor(&state, "open_app_folder").await?;
+    let needed = crate::modules::auth::perms::app_folder_permission(folder);
+    if !actor.has(needed) {
+        return Err(AppError::Validation(crate::modules::auth::session::DENIED_MSG.into()));
+    }
     let path = files::ensure(documents(&app).as_deref(), &state.data_dir, folder)?;
     open_in_explorer(&path)
 }

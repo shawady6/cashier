@@ -4,12 +4,23 @@ import { useConfirm } from "../../components/ConfirmProvider";
 import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
 import { formatDateTime, formatMoney } from "../../lib/format";
 import { api, type SessionSummary } from "../../services/api";
+import { useAuthStore } from "../../store/authStore";
 
 function Row({ label, value, strong }: { label: string; value: number; strong?: boolean }) {
   return <div className={`flex justify-between ${strong ? "font-bold" : ""}`}><span>{label}</span><span>{formatMoney(value)}</span></div>;
 }
 
-function Breakdown({ s }: { s: SessionSummary }) {
+function Breakdown({ s, blind }: { s: SessionSummary; blind: boolean }) {
+  if (blind) {
+    // جرد أعمى: من غير "view_cost" مفيش أي تفاصيل حركة نقدية قبل الإغلاق — حتى مكوّنات
+    // الحساب (مبيعات، مرتجعات...) بتجمع برضه في "المتوقع"، فإظهارها بيفضي الهدف من العمى.
+    return (
+      <div className="grid gap-1 text-sm sm:w-96">
+        {s.countedCashMinor !== null && <Row label="المعدود فعليًا" value={s.countedCashMinor} />}
+        {s.countedCashMinor === null && <p className="text-slate-400">تفاصيل الدرج تظهر للمدير/المالك فقط قبل الإغلاق.</p>}
+      </div>
+    );
+  }
   return (
     <div className="grid gap-1 text-sm sm:w-96">
       <Row label="العهدة الافتتاحية" value={s.openingMinor} />
@@ -35,6 +46,9 @@ function Breakdown({ s }: { s: SessionSummary }) {
 
 export default function SessionTab() {
   const confirm = useConfirm();
+  // جرد أعمى: مين ماعندوش "view_cost" (الكاشير افتراضيًا) ميشوفش "المتوقع في الدرج"
+  // ولا تفاصيل الحركة قبل ما يدخل المعدود، عشان ميقدرش يكتب نفس الرقم ويخفي عجز.
+  const canSeeExpected = useAuthStore((s) => s.session?.permissions.includes("view_cost") ?? false);
   const [cur, setCur] = useState<SessionSummary | null>(null);
   const [history, setHistory] = useState<SessionSummary[]>([]);
   const [opening, setOpening] = useState("0");
@@ -76,7 +90,7 @@ export default function SessionTab() {
         <div className="grid gap-4 md:grid-cols-2">
           <div className={`${cardClass} space-y-3 p-4`}>
             <div className="font-semibold">الوردية الحالية <span className="text-xs text-slate-400" dir="ltr">{formatDateTime(cur.openedAt)}</span></div>
-            <Breakdown s={cur} />
+            <Breakdown s={cur} blind={!canSeeExpected} />
           </div>
           <div className="space-y-4">
             <form className={`${cardClass} space-y-3 p-4`} onSubmit={(e) => { e.preventDefault(); void run(async () => { await api.addCashEntry(entry); setEntry({ ...entry, amount: "", reason: "" }); }, "تم تسجيل الحركة"); }}>
@@ -101,15 +115,23 @@ export default function SessionTab() {
       {history.length > 0 && (
         <div className={`${cardClass} overflow-x-auto`}>
           <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40"><tr><th className="p-3 text-start">الفتح</th><th className="p-3 text-start">الإغلاق</th><th className="p-3 text-start">المتوقع</th><th className="p-3 text-start">المعدود</th><th className="p-3 text-start">الفرق</th></tr></thead>
+            <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40">
+              <tr>
+                <th className="p-3 text-start">الفتح</th>
+                <th className="p-3 text-start">الإغلاق</th>
+                {canSeeExpected && <th className="p-3 text-start">المتوقع</th>}
+                <th className="p-3 text-start">المعدود</th>
+                {canSeeExpected && <th className="p-3 text-start">الفرق</th>}
+              </tr>
+            </thead>
             <tbody>
               {history.map((s) => (
                 <tr key={s.id} className="border-t border-slate-100 dark:border-slate-700">
                   <td className="p-3 text-end" dir="ltr">{formatDateTime(s.openedAt)}</td>
                   <td className="p-3 text-end" dir="ltr">{s.closedAt ? formatDateTime(s.closedAt) : ""}</td>
-                  <td className="p-3">{formatMoney(s.expectedCashMinor)}</td>
+                  {canSeeExpected && <td className="p-3">{formatMoney(s.expectedCashMinor)}</td>}
                   <td className="p-3">{formatMoney(s.countedCashMinor ?? 0)}</td>
-                  <td className={`p-3 font-semibold ${s.differenceMinor ? "text-red-600" : ""}`}>{formatMoney(s.differenceMinor ?? 0)}</td>
+                  {canSeeExpected && <td className={`p-3 font-semibold ${s.differenceMinor ? "text-red-600" : ""}`}>{formatMoney(s.differenceMinor ?? 0)}</td>}
                 </tr>
               ))}
             </tbody>

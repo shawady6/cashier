@@ -112,6 +112,18 @@ async fn unknown_command_and_no_session_are_denied() {
 }
 
 #[tokio::test]
+async fn settings_are_hidden_before_login_except_the_public_subset() {
+    // get_settings (كل الإعدادات) ما يتاحش قبل الدخول، وget_public_settings (المظهر بس) متاح دايمًا.
+    let pool = memory_pool().await;
+    owner(&pool).await;
+    let store = SessionStore::new();
+    assert!(store.authorize(&pool, "get_settings", T0).await.is_err());
+    assert!(store.authorize(&pool, "get_public_settings", T0).await.unwrap().is_none());
+    login(&pool, &store, "owner", "Strong-Pass-1", T0).await.unwrap();
+    assert!(store.authorize(&pool, "get_settings", T0).await.is_ok());
+}
+
+#[tokio::test]
 async fn cashier_permissions_enforced_from_db() {
     let pool = memory_pool().await;
     let (oid, _) = owner(&pool).await;
@@ -234,6 +246,43 @@ async fn role_rules() {
     u.role_id = rid.clone();
     save_user(&pool, &oa, &u).await.unwrap();
     assert!(delete_role(&pool, &oa, &rid).await.is_err());
+}
+
+#[tokio::test]
+async fn users_permission_alone_cannot_touch_owner_account() {
+    // صلاحية "users" العامة (ممكن تُمنح لدور غير المالك) لا تكفي وحدها لترقية حساب
+    // لمالك، ولا لإعادة تعيين باسورد مالك، ولا لتعطيل حسابه — لازم المنفّذ نفسه مالك.
+    let pool = memory_pool().await;
+    let (oid, _) = owner(&pool).await;
+    let oa = actor(&pool, &oid).await;
+    let rid = save_role(&pool, &oa, &RoleInput { id: None, name: "مدير حسابات".into(), max_discount_bp: 0, permissions: vec!["users".into()] }).await.unwrap();
+    let mut inp = cashier_input("acct-mgr");
+    inp.role_id = rid.clone();
+    let mid = save_user(&pool, &oa, &inp).await.unwrap();
+    let ma = actor(&pool, &mid).await;
+    assert!(ma.has("users"));
+
+    // ١) ترقية مستخدم جديد لدور المالك مرفوضة
+    let mut promote = cashier_input("wannabe-owner");
+    promote.role_id = "role-owner".into();
+    assert!(save_user(&pool, &ma, &promote).await.is_err());
+
+    // ٢) تعديل بيانات حساب المالك القائم مرفوض
+    let edit_owner = UserInput { id: Some(oid.clone()), username: "owner".into(), display_name: "اسم آخر".into(), role_id: "role-owner".into(), password: String::new(), must_change_password: false };
+    assert!(save_user(&pool, &ma, &edit_owner).await.is_err());
+
+    // ٣) إعادة تعيين باسورد المالك مرفوضة
+    assert!(reset_password(&pool, &ma, &oid, "New-Strong-Pass-1", false).await.is_err());
+
+    // ٤) تعطيل حساب المالك مرفوض (حتى لو مش آخر مالك نشط)
+    let mut second = cashier_input("owner2");
+    second.role_id = "role-owner".into();
+    let sid = save_user(&pool, &oa, &second).await.unwrap();
+    assert!(set_user_active(&pool, &ma, &sid, false).await.is_err());
+
+    // والمالك نفسه يقدر يعمل كل ده عاديًا
+    assert!(reset_password(&pool, &oa, &sid, "New-Strong-Pass-1", false).await.is_ok());
+    assert!(set_user_active(&pool, &oa, &sid, false).await.is_ok());
 }
 
 #[tokio::test]

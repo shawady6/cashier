@@ -100,6 +100,14 @@ pub async fn get_settings(state: State<'_, AppState>) -> Result<HashMap<String, 
     settings::get_all(&state.db).await
 }
 
+/// نسخة مصغّرة من الإعدادات (الوضع الداكن/الفاتح فقط حاليًا) متاحة قبل تسجيل الدخول،
+/// علشان نرسم شاشة الدخول بالمظهر الصحيح من غير ما نكشف كل إعدادات المتجر لحد قبل ما يثبت هويته.
+#[tauri::command]
+pub async fn get_public_settings(state: State<'_, AppState>) -> Result<HashMap<String, String>, AppError> {
+    crate::commands::guard(&state, "get_public_settings").await?;
+    settings::get_public(&state.db).await
+}
+
 #[tauri::command]
 pub async fn set_setting(
     state: State<'_, AppState>,
