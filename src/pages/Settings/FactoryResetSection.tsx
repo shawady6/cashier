@@ -16,6 +16,7 @@ const CONFIRM_PHRASE = "تصفير البيانات التجريبية";
 export default function FactoryResetSection() {
   const session = useAuthStore((s) => s.session);
   const [open, setOpen] = useState(false);
+  const [keepCatalog, setKeepCatalog] = useState(false);
   const [ack, setAck] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -30,7 +31,7 @@ export default function FactoryResetSection() {
     setBusy(true);
     setError(null);
     try {
-      const safety = await api.factoryReset(text);
+      const safety = await api.factoryReset(text, keepCatalog);
       setOpen(false);
       setRestarting(true);
       void safety;
@@ -44,12 +45,10 @@ export default function FactoryResetSection() {
   return (
     <div className="space-y-3">
       <Alert kind="error">
-        هذا الإجراء مخصّص لإنهاء مرحلة التجربة قبل انطلاق المحل فعليًا. يمسح كل الفواتير والمخزون والعملاء
-        والموردين والمشتريات ليبدأ المحل رحلته برقم فواتير جديد ومخزن واحد فارغ، لكنه يحتفظ ببيانات المحل
-        والإعدادات وحسابات المستخدمين وصلاحياتهم كما هي. تُؤخذ نسخة أمان كاملة من بيانات التجربة الحالية
-        قبل أي شيء، فلا يُفقد منها شيء نهائيًا — يمكن الرجوع إليها لاحقًا من قسم النسخ الاحتياطي عند الحاجة.
+        هذا الإجراء مخصّص لإنهاء مرحلة التجربة قبل انطلاق المحل فعليًا. تُؤخذ نسخة أمان كاملة من البيانات
+        الحالية قبل أي شيء، فلا يُفقد منها شيء نهائيًا — يمكن الرجوع إليها لاحقًا من قسم النسخ الاحتياطي عند الحاجة.
       </Alert>
-      {restarting && <Alert kind="ok">تم التصفير وحُفظت نسخة أمان من بيانات التجربة. يُعاد تشغيل البرنامج الآن…</Alert>}
+      {restarting && <Alert kind="ok">تم التصفير وحُفظت نسخة أمان من البيانات. يُعاد تشغيل البرنامج الآن…</Alert>}
       <button type="button" className={btnGhost} disabled={restarting} onClick={() => setOpen(true)}>
         تصفير بيانات التجربة وبدء رحلة المحل
       </button>
@@ -60,9 +59,33 @@ export default function FactoryResetSection() {
             <Alert kind="error">
               لا تراجع عن هذا إلا باستعادة نسخة الأمان يدويًا. تأكد أنك انتهيت من تجربة البرنامج فعلًا قبل المتابعة.
             </Alert>
+
+            <div className="space-y-2">
+              <label className="flex items-start gap-2 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+                <input type="radio" name="reset-mode" className="mt-1" checked={!keepCatalog} onChange={() => setKeepCatalog(false)} />
+                <span>
+                  <span className="font-semibold">تصفير شامل</span> — يمسح كل الفواتير والمخزون والمشتريات
+                  <strong> وكمان الأصناف والتصنيفات والباركودات والعملاء والموردين</strong>، ويبدأ المحل من الصفر
+                  تمامًا (مخزن واحد فارغ، بدون أصناف). بيانات المحل والإعدادات وحسابات المستخدمين تفضل كما هي.
+                </span>
+              </label>
+              <label className="flex items-start gap-2 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+                <input type="radio" name="reset-mode" className="mt-1" checked={keepCatalog} onChange={() => setKeepCatalog(true)} />
+                <span>
+                  <span className="font-semibold">مسح المعاملات فقط</span> — يمسح الفواتير والمخزون والمشتريات
+                  والمصروفات وحركة الخزينة، <strong>لكن يحتفظ بالأصناف والتصنيفات والباركودات والعملاء والموردين
+                  والمخازن كما هي</strong> (الأرصدة المخزنية بترجع صفر لكل صنف، تقدر تعمل رصيد افتتاحي بعدها).
+                </span>
+              </label>
+            </div>
+
             <label className="flex items-start gap-2">
               <input type="checkbox" className="mt-1" checked={ack} onChange={(e) => setAck(e.target.checked)} />
-              <span>أعلم أن هذا يمسح كل فواتير ومخزون وعملاء وموردي بيانات التجربة، وأنني انتهيت من التجربة.</span>
+              <span>
+                {keepCatalog
+                  ? "أعلم أن هذا يمسح كل الفواتير والمخزون والمشتريات والمصروفات نهائيًا، ويحتفظ بالأصناف والعملاء والموردين."
+                  : "أعلم أن هذا يمسح كل الفواتير والمخزون والأصناف والعملاء والموردين نهائيًا، وأنني انتهيت من التجربة."}
+              </span>
             </label>
             <div>
               <label className="mb-1 block text-xs text-slate-500 dark:text-slate-400">

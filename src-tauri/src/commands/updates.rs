@@ -4,6 +4,7 @@ use tauri_plugin_updater::UpdaterExt;
 use crate::app_core::error::AppError;
 use crate::app_core::state::AppState;
 use crate::modules::backup;
+use crate::modules::finance::sessions;
 use crate::modules::settings;
 use crate::modules::updates::{Channel, UpdateInfo, UpdateProgress};
 
@@ -45,6 +46,11 @@ pub async fn check_update(app: AppHandle, state: State<'_, AppState>) -> Result<
 #[tauri::command]
 pub async fn install_update(app: AppHandle, state: State<'_, AppState>) -> Result<(), AppError> {
     let actor = crate::commands::guard_actor(&state, "install_update").await?;
+    // إعادة تشغيل البرنامج أثناء وردية مفتوحة بتقطع أي فاتورة مفتوحة على الشاشة (مش
+    // متحفظة لحد ما تتعلّق أو تتخلص)، فمنمنع التحديث وقتها ونطلب إقفال الوردية أولًا.
+    if sessions::current(&state.db).await?.is_some() {
+        return Err(AppError::Validation("لازم تقفل الوردية الحالية قبل تثبيت التحديث".into()));
+    }
     crate::commands::audit_action(&state, &actor, "update_install_requested", "update", "").await;
     let update = find_update(&app, &state)
         .await?
