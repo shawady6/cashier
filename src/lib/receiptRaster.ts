@@ -25,12 +25,52 @@ export function dotsFor(paper: "58" | "80"): number {
 
 const FONT = '"Segoe UI", Tahoma, Arial, sans-serif';
 
+/**
+ * يلفّ نص طويل (زي اسم صنف طويل) لأكتر من سطر بدل ما ينقطع عند حافة الورقة بصمت.
+ * بيجرب الفصل على المسافات الأول، ولو كلمة واحدة أطول من عرض السطر بيقسمها حرف
+ * بحرف كحل أخير، عشان محدش جزء من الاسم يختفي من على الفاتورة.
+ */
+function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+  if (ctx.measureText(text).width <= maxWidth) return [text];
+  const out: string[] = [];
+  for (const word of text.split(" ")) {
+    let w = word;
+    while (ctx.measureText(w).width > maxWidth && w.length > 1) {
+      // كلمة واحدة أطول من عرض السطر: نقسمها حرف بحرف لحد ما تتناسب.
+      let cut = w.length - 1;
+      while (cut > 1 && ctx.measureText(w.slice(0, cut)).width > maxWidth) cut--;
+      out.push(w.slice(0, cut));
+      w = w.slice(cut);
+    }
+    const last = out.length ? out[out.length - 1] : "";
+    const candidate = last ? `${last} ${w}` : w;
+    if (last && ctx.measureText(candidate).width <= maxWidth) {
+      out[out.length - 1] = candidate;
+    } else {
+      out.push(w);
+    }
+  }
+  return out.filter((s) => s.length > 0);
+}
+
 /** يرسم الأسطر على canvas بعرض الطابعة ثم يحوّلها إلى بتات أحادية (1 = أسود). الأرقام جاهزة من Rust. */
-export function renderLines(lines: Line[], width: number): RasterPayload {
+export function renderLines(rawLines: Line[], width: number): RasterPayload {
   const pad = 8;
   const probe = document.createElement("canvas").getContext("2d");
   if (!probe) throw new Error("تعذر تجهيز الرسم");
   const size = (l: Line) => (l.big ? 30 : 24);
+  // أسطر اسم فيها start بس (من غير end ولا center) هي المرشّحة للّف لو طولها زاد عن عرض الورقة.
+  const maxWidth = width - pad * 2;
+  const lines: Line[] = [];
+  for (const l of rawLines) {
+    if (l.start && !l.end && !l.center && !l.rule) {
+      probe.font = `${l.bold || l.big ? "bold " : ""}${size(l)}px ${FONT}`;
+      const wrapped = wrapText(probe, l.start, maxWidth);
+      for (const part of wrapped) lines.push({ ...l, start: part });
+    } else {
+      lines.push(l);
+    }
+  }
   const lh = (l: Line) => (l.rule ? 12 : l.gap ? l.gap : Math.round(size(l) * 1.45));
   const height = Math.max(8, lines.reduce((a, l) => a + lh(l), 0) + 16);
 
