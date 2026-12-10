@@ -5,9 +5,9 @@ import { useConfirm } from "../../components/ConfirmProvider";
 import ItemPicker from "../../components/ItemPicker";
 import Modal from "../../components/Modal";
 import UnitLineFields from "../../components/UnitLineFields";
-import { btnGhost, btnPrimary } from "../../components/ui";
+import { btnGhost, btnPrimary, inputClass } from "../../components/ui";
 import { buildChoices, lineForChoice, type UnitChoice, type UnitLineState } from "../../lib/bigUnit";
-import { api, type AdjustInput, type Sellable, type Unit } from "../../services/api";
+import { api, type AdjustInput, type Sellable, type Unit, type Warehouse } from "../../services/api";
 
 interface Line {
   key: string;
@@ -23,18 +23,34 @@ let counter = 0;
 /** رصيد افتتاحي لعدة أصناف دفعة واحدة بالوحدة الكبيرة أو القطعة، يُحفظ كله أو لا يُحفظ شيء. */
 export default function OpeningStock({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const [units, setUnits] = useState<Unit[]>([]);
+  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  const [warehouseId, setWarehouseId] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
   const [confirming, setConfirming] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dupWarning, setDupWarning] = useState<string | null>(null);
   const confirmDialog = useConfirm();
 
   useEffect(() => {
-    api.listUnits().then(setUnits).catch((e) => setError(String(e)));
+    Promise.all([api.listUnits(), api.listWarehouses()]).then(([u, w]) => {
+      setUnits(u);
+      const activeWh = w.filter((x) => x.isActive);
+      setWarehouses(activeWh);
+      setWarehouseId(activeWh.find((x) => x.isDefault)?.id ?? activeWh[0]?.id ?? "");
+    }).catch((e) => setError(String(e)));
   }, []);
 
   async function addLine(sel: Sellable) {
+    // منع إضافة نفس الصنف/المتغير مرتين بالغلط، وهو سبب "مضاعفة الرصيد الافتتاحي"
+    // الشائع لو المستخدم دوس على نفس الصنف في القائمة مرتين من غير ما ينتبه.
+    const already = lines.some((l) => l.productId === sel.productId && l.variantId === sel.variantId);
+    if (already) {
+      setDupWarning(`"${sel.nameAr}${sel.variantName ? ` — ${sel.variantName}` : ""}" مُضاف بالفعل في القائمة تحت. لو عاوز تعدّل الكمية، عدّلها في سطره مباشرة بدل ما تضيفه تاني.`);
+      return;
+    }
+    setDupWarning(null);
     try {
       const det = await api.getProduct(sel.productId);
       const choices = buildChoices(det, units, sel.variantId, false);
@@ -69,6 +85,7 @@ export default function OpeningStock({ onClose, onDone }: { onClose: () => void;
           unitCost: l.state.cost,
           salePrice: price !== "" && price !== l.state.origSalePrice ? price : undefined,
           note: "رصيد افتتاحي",
+          warehouseId: warehouses.length > 1 ? warehouseId : undefined,
         };
       });
       await api.adjustStockMany(inputs);
@@ -85,6 +102,14 @@ export default function OpeningStock({ onClose, onDone }: { onClose: () => void;
     <Modal title="رصيد افتتاحي" onClose={close} wide>
       <div className="space-y-3">
         {error && <Alert kind="error">{error}</Alert>}
+        {warehouses.length > 1 && (
+          <label className="block text-sm">المخزن
+            <select className={`${inputClass} mt-1`} value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
+              {warehouses.map((w) => <option key={w.id} value={w.id}>{w.nameAr}</option>)}
+            </select>
+          </label>
+        )}
+        {dupWarning && <Alert kind="error">{dupWarning}</Alert>}
         <ItemPicker onPick={(sel) => void addLine(sel)} />
         <div className="space-y-3">
           {lines.length === 0 && <p className="p-4 text-center text-sm text-slate-400">لا توجد أصناف بعد.</p>}

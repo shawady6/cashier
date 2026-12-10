@@ -241,6 +241,9 @@ pub struct AdjustInput {
     pub sale_price: Option<String>,
     #[serde(default)]
     pub note: String,
+    /// المخزن المستهدف. الفارغ = المخزن الافتراضي (يحافظ على السلوك القديم لمنتج بمخزن واحد).
+    #[serde(default)]
+    pub warehouse_id: Option<String>,
 }
 
 /// الوحدة المختارة لعملية إدخال: (معرّف الوحدة، المعامل بالمليون، تسمح بالكسور؟)
@@ -463,7 +466,13 @@ async fn adjust_in_tx(conn: &mut SqliteConnection, input: &AdjustInput) -> Resul
     if qty <= 0 {
         return Err(bad("الكمية صغيرة جدًا بعد تحويل الوحدة"));
     }
-    let wh = default_warehouse(conn).await?;
+    let wh = match &input.warehouse_id {
+        Some(id) => {
+            warehouses::require_active(conn, id).await?;
+            id.clone()
+        }
+        None => default_warehouse(conn).await?,
+    };
     let variant = input.variant_id.as_deref();
     let r = MovementRef { movement_type: "adjustment", ref_type: "adjustment", ref_id: "", note: input.note.trim() };
     match input.direction.as_str() {
@@ -542,6 +551,40 @@ mod tests {
         let id = product(&pool, "سكر", "10", "15").await;
         adjust(&pool, &adj(&id, "decrease", "2", None)).await.unwrap();
         assert_eq!(bal(&pool, &id).await.qty, -2000);
+    }
+
+    #[tokio::test]
+    async fn adjust_targets_the_chosen_warehouse_not_only_the_default() {
+        let pool = memory_pool().await;
+        let id = product(&pool, "رز", "10", "15").await;
+        let wh2 = warehouses::save(&pool, &warehouses::WarehouseInput {
+            id: None,
+            name_ar: "فرع التجمع".into(),
+            is_active: true,
+            is_default: false,
+        })
+        .await
+        .unwrap();
+
+        let mut input = adj(&id, "increase", "5", Some("10"));
+        input.warehouse_id = Some(wh2.clone());
+        adjust(&pool, &input).await.unwrap();
+
+        // رصيد المخزن الافتراضي يفضل صفر؛ الكمية راحت للمخزن المختار فقط.
+        assert_eq!(bal(&pool, &id).await.qty, 0);
+        let mut c = pool.acquire().await.unwrap();
+        let b2 = balance(&mut c, &wh2, &id, None).await.unwrap();
+        assert_eq!(b2.qty, 5000);
+    }
+
+    #[tokio::test]
+    async fn adjust_rejects_an_inactive_or_unknown_warehouse_id() {
+        let pool = memory_pool().await;
+        let id = product(&pool, "رز", "10", "15").await;
+        let mut input = adj(&id, "increase", "5", Some("10"));
+        input.warehouse_id = Some("not-a-real-warehouse".into());
+        assert!(adjust(&pool, &input).await.is_err());
+        assert_eq!(bal(&pool, &id).await.qty, 0);
     }
 
     #[tokio::test]

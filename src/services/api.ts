@@ -436,6 +436,8 @@ export interface AdjustInput {
   unitCost?: string;
   salePrice?: string;
   note?: string;
+  /** المخزن المستهدف. فارغ = المخزن الافتراضي. */
+  warehouseId?: string | null;
 }
 
 export interface Warehouse { id: string; nameAr: string; isDefault: boolean; isActive: boolean; stockValueMinor: number }
