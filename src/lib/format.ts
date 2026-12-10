@@ -12,7 +12,9 @@ export function formatMoney(minor: number): string {
 }
 
 export function formatQty(milli: number): string {
-  return qty.format(milli / 1000);
+  // نفس مشكلة formatMoney بالظبط: كمية سالبة (عجز جرد مثلًا) ممكن تتقلب بصريًا
+  // في سياق عربي RTL (زي عمود "الفرق" في الجرد) من غير علامات العزل.
+  return `⁦${qty.format(milli / 1000)}⁩`;
 }
 
 /**
@@ -90,7 +92,7 @@ export function formatBigUnitStock(
   return rest === 0 ? `${bigCount} ${big.nameAr}` : `${bigCount} ${big.nameAr} و ${rest} ${baseName}`;
 }
 
-/** نسبة من نقاط أساسية جاهزة من Rust (10000 = 100%) للعرض فقط. */
+/** نسبة من نقاط أساسية جاهزة من Rust (10000 = 100%) للعرض فقط. الهامش ممكن يبقى سالب فعلًا (بيع بخسارة). */
 export function formatBp(bp: number): string {
-  return `${(bp / 100).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+  return `⁦${(bp / 100).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%⁩`;
 }
