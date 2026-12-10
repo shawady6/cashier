@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
 import { useConfirm } from "../../components/ConfirmProvider";
-import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
+import { btnGhost, btnPrimary, cardClass, inputClass, selectOnFocus } from "../../components/ui";
 import { formatDateTime, formatMoney } from "../../lib/format";
 import { api, type SessionSummary } from "../../services/api";
 import { useAuthStore } from "../../store/authStore";
@@ -82,7 +82,7 @@ export default function SessionTab() {
         <form className={`${cardClass} max-w-md space-y-3 p-4`} onSubmit={(e) => { e.preventDefault(); void run(() => api.openCashSession(opening), "تم فتح الوردية"); }}>
           <div className="font-semibold">لا توجد وردية مفتوحة</div>
           <label className="block text-sm">العهدة الافتتاحية في الدرج (ج.م)
-            <input className={`${inputClass} mt-1`} dir="ltr" inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} />
+            <input className={`${inputClass} mt-1`} dir="ltr" inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} onFocus={selectOnFocus} />
           </label>
           <button className={btnPrimary}>فتح وردية</button>
         </form>
@@ -97,7 +97,7 @@ export default function SessionTab() {
               <div className="font-semibold">إدخال / إخراج نقدية</div>
               <div className="flex gap-2">
                 <select className={`${inputClass} w-28`} value={entry.direction} onChange={(e) => setEntry({ ...entry, direction: e.target.value as "in" | "out" })}><option value="in">إدخال</option><option value="out">إخراج</option></select>
-                <input className={inputClass} dir="ltr" inputMode="decimal" placeholder="المبلغ" value={entry.amount} onChange={(e) => setEntry({ ...entry, amount: e.target.value })} />
+                <input className={inputClass} dir="ltr" inputMode="decimal" placeholder="المبلغ" value={entry.amount} onChange={(e) => setEntry({ ...entry, amount: e.target.value })} onFocus={selectOnFocus} />
               </div>
               <input className={inputClass} placeholder="السبب (مطلوب)" value={entry.reason} onChange={(e) => setEntry({ ...entry, reason: e.target.value })} />
               <button className={btnGhost} disabled={!entry.amount.trim() || !entry.reason.trim()}>تسجيل</button>
@@ -105,7 +105,7 @@ export default function SessionTab() {
             <form className={`${cardClass} space-y-3 p-4`} onSubmit={(e) => { e.preventDefault(); void confirm("إغلاق الوردية؟ لا يمكن تعديلها بعد الإغلاق.", { danger: true, confirmLabel: "إغلاق الوردية" }).then((ok) => { if (ok) void run(() => api.closeCashSession(cur.id, counted), "تم إغلاق الوردية"); }); }}>
               <div className="font-semibold">إغلاق الوردية</div>
               <label className="block text-sm">النقدية المعدودة فعليًا في الدرج (ج.م)
-                <input className={`${inputClass} mt-1`} dir="ltr" inputMode="decimal" value={counted} onChange={(e) => setCounted(e.target.value)} />
+                <input className={`${inputClass} mt-1`} dir="ltr" inputMode="decimal" value={counted} onChange={(e) => setCounted(e.target.value)} onFocus={selectOnFocus} />
               </label>
               <button className={btnPrimary} disabled={!counted.trim()}>إغلاق وحساب الفرق</button>
             </form>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
 import { KeyRound, Pencil, Shield, ShieldOff, Eraser } from "lucide-react";
-import { btnGhost, btnPrimary, inputClass } from "../../components/ui";
+import { btnGhost, btnPrimary, inputClass, selectOnFocus } from "../../components/ui";
 import IconBtn, { IconBtnRow } from "../../components/IconBtn";
 import { formatDateTime } from "../../lib/format";
 import { api, type PermissionInfo, type RoleRecord, type UserRecord } from "../../services/api";
@@ -214,7 +214,7 @@ export default function UsersSection() {
             </label>
             <label className="block text-sm">
               أقصى خصم مسموح (%)
-              <input dir="ltr" inputMode="decimal" className={`${inputClass} mt-1`} value={editRole.pct} onChange={(e) => setEditRole({ ...editRole, pct: e.target.value })} />
+              <input dir="ltr" inputMode="decimal" className={`${inputClass} mt-1`} value={editRole.pct} onChange={(e) => setEditRole({ ...editRole, pct: e.target.value })} onFocus={selectOnFocus} />
               <span className="text-xs text-slate-500">فوق هذا الحد يحتاج الكاشير موافقة مدير.</span>
             </label>
             <fieldset className="grid gap-1 sm:grid-cols-2">

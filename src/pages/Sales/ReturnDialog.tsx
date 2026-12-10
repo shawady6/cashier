@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
-import { btnGhost, btnPrimary, inputClass } from "../../components/ui";
+import { btnGhost, btnPrimary, inputClass, selectOnFocus } from "../../components/ui";
 import { formatMoney, formatQty } from "../../lib/format";
 import { milliToQty, qtyToMilli } from "../../lib/qty";
 import ApprovalDialog from "../../components/ApprovalDialog";
@@ -91,7 +91,7 @@ export default function ReturnDialog({ sale, onDone, onClose }: { sale: SaleDeta
                     {left > 0 ? (
                       <div className="flex items-center gap-2">
                         <input dir="ltr" inputMode="decimal" className={`${inputClass} w-24`} value={qtys[i.id] ?? ""} placeholder="0"
-                          onChange={(e) => setQtys({ ...qtys, [i.id]: e.target.value })} />
+                          onChange={(e) => setQtys({ ...qtys, [i.id]: e.target.value })} onFocus={selectOnFocus} />
                         <button type="button" className="text-teal-700 underline" onClick={() => setQtys({ ...qtys, [i.id]: milliToQty(left) })}>الكل</button>
                       </div>
                     ) : <span className="text-slate-400">تم إرجاعه بالكامل</span>}

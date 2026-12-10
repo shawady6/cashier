@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import Alert from "../../components/Alert";
-import { btnPrimary, inputClass } from "../../components/ui";
+import { btnPrimary, inputClass, selectOnFocus } from "../../components/ui";
 import { DEFAULT_SHORTCUTS, parseShortcuts, SHORTCUT_LABELS, type ShortcutAction } from "../../lib/shortcuts";
 import { useSettingsStore } from "../../store/settingsStore";
 
@@ -48,7 +48,7 @@ export default function PosSettings() {
       <div className="grid gap-4">
         <label className="block text-sm">
           نسبة الضريبة % (الأسعار شاملة الضريبة، 0 = بدون)
-          <input inputMode="decimal" className={`${inputClass} mt-1`} value={tax} onChange={(e) => setTax(e.target.value)} />
+          <input inputMode="decimal" className={`${inputClass} mt-1`} value={tax} onChange={(e) => setTax(e.target.value)} onFocus={selectOnFocus} />
         </label>
       </div>
       <label className="block text-sm">

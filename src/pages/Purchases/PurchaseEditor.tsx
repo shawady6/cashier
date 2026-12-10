@@ -4,7 +4,7 @@ import Alert from "../../components/Alert";
 import { useConfirm } from "../../components/ConfirmProvider";
 import ItemPicker from "../../components/ItemPicker";
 import Modal from "../../components/Modal";
-import { btnGhost, btnPrimary, inputClass } from "../../components/ui";
+import { btnGhost, btnPrimary, inputClass, selectOnFocus } from "../../components/ui";
 import { buildChoices, lineForChoice, toNum, type UnitChoice, type UnitLineState } from "../../lib/bigUnit";
 import { formatMoney, minorToInput, milliToInput } from "../../lib/format";
 import UnitLineFields from "../../components/UnitLineFields";
@@ -251,7 +251,7 @@ export default function PurchaseEditor({
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="text-sm">خصم الفاتورة
             <div className="mt-1 flex gap-2">
-              <input className={inputClass} dir="ltr" inputMode="decimal" value={discValue} onChange={(e) => { setDiscValue(e.target.value); setDirty(true); }} />
+              <input className={inputClass} dir="ltr" inputMode="decimal" value={discValue} onChange={(e) => { setDiscValue(e.target.value); setDirty(true); }} onFocus={selectOnFocus} />
               <select className={`${inputClass} w-24`} value={discKind} onChange={(e) => { setDiscKind(e.target.value as "amount" | "percent"); setDirty(true); }}>
                 <option value="amount">ج.م</option><option value="percent">%</option>
               </select>

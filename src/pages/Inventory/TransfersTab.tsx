@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
 import ItemPicker from "../../components/ItemPicker";
 import Modal from "../../components/Modal";
-import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
+import { btnGhost, btnPrimary, cardClass, inputClass, selectOnFocus } from "../../components/ui";
 import { formatDateTime, formatMoney } from "../../lib/format";
 import { api, type SellUnit, type TransferRow, type Warehouse } from "../../services/api";
 
@@ -117,7 +117,7 @@ export default function TransfersTab() {
                   <tr key={i} className="border-t border-slate-100 dark:border-slate-700">
                     <td className="p-2">{l.name}</td>
                     <td className="p-2 w-32">
-                      <input className={inputClass} dir="ltr" inputMode="decimal" value={l.qty} onChange={(e) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, qty: e.target.value } : x)))} />
+                      <input className={inputClass} dir="ltr" inputMode="decimal" value={l.qty} onChange={(e) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, qty: e.target.value } : x)))} onFocus={selectOnFocus} />
                     </td>
                     <td className="p-2 w-36">
                       {l.units.length > 1 ? (

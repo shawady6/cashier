@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
-import { btnGhost, btnPrimary, inputClass } from "../../components/ui";
+import { btnGhost, btnPrimary, inputClass, selectOnFocus } from "../../components/ui";
 import { formatMoney, minorToInput } from "../../lib/format";
 import ApprovalDialog from "../../components/ApprovalDialog";
 import { api, type OverrideInput, type CartInput, type CartQuote, type CheckoutResult, type Customer } from "../../services/api";
@@ -88,11 +88,11 @@ export default function PaymentDialog({
         <div className="grid grid-cols-2 gap-3">
           <label className="text-sm">
             نقدًا
-            <input autoFocus inputMode="decimal" className={`${inputClass} mt-1 text-lg`} value={cash} onChange={(e) => setCash(e.target.value)} />
+            <input autoFocus inputMode="decimal" className={`${inputClass} mt-1 text-lg`} value={cash} onChange={(e) => setCash(e.target.value)} onFocus={selectOnFocus} />
           </label>
           <label className="text-sm">
             كارت
-            <input inputMode="decimal" className={`${inputClass} mt-1 text-lg`} value={card} onChange={(e) => setCard(e.target.value)} />
+            <input inputMode="decimal" className={`${inputClass} mt-1 text-lg`} value={card} onChange={(e) => setCard(e.target.value)} onFocus={selectOnFocus} />
           </label>
         </div>
         <div className="flex gap-2">

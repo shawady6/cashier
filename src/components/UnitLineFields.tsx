@@ -1,5 +1,5 @@
 import { fmt2, lineForChoice, previewLine, type UnitChoice, type UnitLineState } from "../lib/bigUnit";
-import { inputClass } from "./ui";
+import { inputClass, selectOnFocus } from "./ui";
 
 /** حقول وحدة السطر: الوحدة، الكمية، عدد القطع (للوحدة الكبيرة)، التكلفة، سعر البيع، وملخص حي وتحذير. */
 export default function UnitLineFields({
@@ -40,19 +40,19 @@ export default function UnitLineFields({
           </select>
         </label>
         <label className="text-xs text-slate-500">الكمية
-          <input autoFocus={autoFocusQty} className={`${inputClass} mt-1`} dir="ltr" inputMode="decimal" value={value.qty} onChange={(e) => set({ qty: e.target.value })} />
+          <input autoFocus={autoFocusQty} className={`${inputClass} mt-1`} dir="ltr" inputMode="decimal" value={value.qty} onChange={(e) => set({ qty: e.target.value })} onFocus={selectOnFocus} />
         </label>
         {!choice.isBase && (
           <label className="text-xs text-slate-500">عدد {base.nameAr} فيها
-            <input className={`${inputClass} mt-1`} dir="ltr" inputMode="numeric" value={value.factor} onChange={(e) => set({ factor: e.target.value })} />
+            <input className={`${inputClass} mt-1`} dir="ltr" inputMode="numeric" value={value.factor} onChange={(e) => set({ factor: e.target.value })} onFocus={selectOnFocus} />
           </label>
         )}
         <label className="text-xs text-slate-500">تكلفة {choice.nameAr} (ج.م)
-          <input className={`${inputClass} mt-1`} dir="ltr" inputMode="decimal" value={value.cost} onChange={(e) => set({ cost: e.target.value })} />
+          <input className={`${inputClass} mt-1`} dir="ltr" inputMode="decimal" value={value.cost} onChange={(e) => set({ cost: e.target.value })} onFocus={selectOnFocus} />
         </label>
         {showSale && (
           <label className="text-xs text-slate-500">سعر بيع {choice.nameAr} (ج.م)
-            <input className={`${inputClass} mt-1`} dir="ltr" inputMode="decimal" value={value.salePrice} onChange={(e) => set({ salePrice: e.target.value })} />
+            <input className={`${inputClass} mt-1`} dir="ltr" inputMode="decimal" value={value.salePrice} onChange={(e) => set({ salePrice: e.target.value })} onFocus={selectOnFocus} />
           </label>
         )}
       </div>

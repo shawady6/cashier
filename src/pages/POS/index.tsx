@@ -160,7 +160,10 @@ export default function PosPage() {
                           aria-label="الكمية"
                           className={`${inputClass} w-20 text-center`}
                           value={l.qty}
-                          onFocus={() => cart.setSelected(l.key)}
+                          onFocus={(e) => {
+                            cart.setSelected(l.key);
+                            e.target.select();
+                          }}
                           onChange={(e) => cart.patch(l.key, { qty: e.target.value })}
                         />
                         <button className={btnGhost} aria-label="زيادة" onClick={() => cart.patch(l.key, { qty: stepQty(l.qty, 1) })}><Plus size={14} /></button>

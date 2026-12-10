@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
-import { btnGhost, btnPrimary, inputClass } from "../../components/ui";
+import { btnGhost, btnPrimary, inputClass, selectOnFocus } from "../../components/ui";
 import { formatDateTime, formatMoney, formatQty } from "../../lib/format";
 import { api, type PurchaseDetail } from "../../services/api";
 import { statusLabel } from "./index";
@@ -63,7 +63,7 @@ export default function PurchaseView({ id, onClose, startConfirm = false }: { id
                 <td className="p-2">{formatMoney(i.netMinor)}</td>
                 <td className="p-2">{i.returnedQtyMilli ? formatQty(i.returnedQtyMilli) : ""}</td>
                 {showReturn && (
-                  <td className="p-2 w-28"><input className={inputClass} dir="ltr" inputMode="decimal" value={retQty[i.id] ?? ""} onChange={(e) => setRetQty((s) => ({ ...s, [i.id]: e.target.value }))} /></td>
+                  <td className="p-2 w-28"><input className={inputClass} dir="ltr" inputMode="decimal" value={retQty[i.id] ?? ""} onChange={(e) => setRetQty((s) => ({ ...s, [i.id]: e.target.value }))} onFocus={selectOnFocus} /></td>
                 )}
               </tr>
             ))}
@@ -96,7 +96,7 @@ export default function PurchaseView({ id, onClose, startConfirm = false }: { id
             {d.outstandingMinor > 0 && (
               <div className="flex items-end gap-2">
                 <label className="text-sm">دفعة للمورد
-                  <input className={`${inputClass} mt-1 w-32`} dir="ltr" inputMode="decimal" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} />
+                  <input className={`${inputClass} mt-1 w-32`} dir="ltr" inputMode="decimal" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} onFocus={selectOnFocus} />
                 </label>
                 <select className={`${inputClass} w-28`} value={payMethod} onChange={(e) => setPayMethod(e.target.value as "cash" | "card")}>
                   <option value="cash">نقدي</option><option value="card">بطاقة</option>

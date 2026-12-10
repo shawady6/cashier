@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
 import IconBtn, { IconBtnRow } from "../../components/IconBtn";
-import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
+import { btnGhost, btnPrimary, cardClass, inputClass, selectOnFocus } from "../../components/ui";
 import { formatDateTime, formatQty, milliToInput } from "../../lib/format";
 import { api, type CountDetail, type CountRow, type Warehouse } from "../../services/api";
 
@@ -139,7 +139,7 @@ export default function CountsTab() {
                         <td className="p-2">{i.nameAr}{i.variantName ? ` — ${i.variantName}` : ""}</td>
                         {reveal && <td className="p-2">{formatQty(i.systemQtyMilli)} {i.baseUnitName}</td>}
                         <td className="p-2 w-32">
-                          <input className={inputClass} dir="ltr" inputMode="decimal" disabled={!editable} value={v} onChange={(e) => setVals((s) => ({ ...s, [i.id]: e.target.value }))} />
+                          <input className={inputClass} dir="ltr" inputMode="decimal" disabled={!editable} value={v} onChange={(e) => setVals((s) => ({ ...s, [i.id]: e.target.value }))} onFocus={selectOnFocus} />
                         </td>
                         {reveal && <td className="p-2 text-end" dir="ltr">{counted == null ? "" : formatQty(counted - i.systemQtyMilli)}</td>}
                       </tr>

@@ -4,7 +4,7 @@ import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
 import PageHeader from "../../components/PageHeader";
 import IconBtn, { IconBtnRow } from "../../components/IconBtn";
-import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
+import { btnGhost, btnPrimary, cardClass, inputClass, selectOnFocus } from "../../components/ui";
 import { formatDateTime, formatMoney, minorToInput } from "../../lib/format";
 import { api, type Customer, type CustomerInput, type Statement } from "../../services/api";
 
@@ -82,7 +82,7 @@ export default function CustomersPage() {
             <label className="block text-sm">الاسم<input className={`${inputClass} mt-1`} value={edit.nameAr} onChange={(e) => setEdit({ ...edit, nameAr: e.target.value })} autoFocus /></label>
             <label className="block text-sm">الهاتف<input className={`${inputClass} mt-1`} dir="ltr" value={edit.phone} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} /></label>
             <label className="block text-sm">العنوان<input className={`${inputClass} mt-1`} value={edit.address} onChange={(e) => setEdit({ ...edit, address: e.target.value })} /></label>
-            <label className="block text-sm">الحد الائتماني (ج.م، فارغ = بلا حد)<input className={`${inputClass} mt-1`} dir="ltr" inputMode="decimal" value={edit.creditLimit} onChange={(e) => setEdit({ ...edit, creditLimit: e.target.value })} /></label>
+            <label className="block text-sm">الحد الائتماني (ج.م، فارغ = بلا حد)<input className={`${inputClass} mt-1`} dir="ltr" inputMode="decimal" value={edit.creditLimit} onChange={(e) => setEdit({ ...edit, creditLimit: e.target.value })} onFocus={selectOnFocus} /></label>
             <label className="block text-sm">ملاحظات<textarea className={`${inputClass} mt-1`} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} /></label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={edit.isActive} onChange={(e) => setEdit({ ...edit, isActive: e.target.checked })} /> نشط</label>
             <div className="flex justify-end gap-2"><button type="button" className={btnGhost} onClick={() => setEdit(null)}>إلغاء</button><button className={btnPrimary}>حفظ</button></div>
@@ -96,7 +96,7 @@ export default function CustomersPage() {
             {error && <Alert kind="error">{error}</Alert>}
             <p className="text-sm text-slate-500">المستحق: {formatMoney(pay.balanceMinor)}</p>
             <div className="flex gap-2">
-              <input className={inputClass} dir="ltr" inputMode="decimal" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} autoFocus />
+              <input className={inputClass} dir="ltr" inputMode="decimal" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} onFocus={selectOnFocus} autoFocus />
               <select className={`${inputClass} w-28`} value={payMethod} onChange={(e) => setPayMethod(e.target.value as "cash" | "card")}><option value="cash">نقدي</option><option value="card">كارت</option></select>
             </div>
             <div className="flex justify-end gap-2"><button type="button" className={btnGhost} onClick={() => setPay(null)}>إلغاء</button><button className={btnPrimary} disabled={!payAmount.trim()}>تسجيل</button></div>

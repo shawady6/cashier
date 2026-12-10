@@ -5,7 +5,7 @@ import { Controller, useFieldArray, useForm } from "react-hook-form";
 import Alert from "../../components/Alert";
 import { useConfirm } from "../../components/ConfirmProvider";
 import Modal from "../../components/Modal";
-import { btnGhost, btnPrimary, inputClass } from "../../components/ui";
+import { btnGhost, btnPrimary, inputClass, selectOnFocus } from "../../components/ui";
 import { formatMoney, microToInput, milliToInput, minorToInput } from "../../lib/format";
 import {
   api,
@@ -325,7 +325,7 @@ export default function ProductForm({ productId, profile, categories, brands, un
               </select>
             </Field>
             <Field label={`عدد ${baseName} فيها`} error={errors.units?.[0]?.factor?.message}>
-              <input inputMode="numeric" className={inputClass} {...register("units.0.factor")} />
+              <input inputMode="numeric" className={inputClass} {...register("units.0.factor")} onFocus={selectOnFocus} />
             </Field>
             <Field label="باركود الوحدة الكبيرة">
               <input className={inputClass} dir="ltr" {...register("units.0.barcode")} />
@@ -375,17 +375,17 @@ export default function ProductForm({ productId, profile, categories, brands, un
         <div className="grid gap-3 md:grid-cols-4">
           {hasBig && (
             <Field label={`سعر شراء ${bigName} (جملة)`} error={errors.units?.[0]?.purchasePrice?.message}>
-              <input inputMode="decimal" className={inputClass} {...register("units.0.purchasePrice")} />
+              <input inputMode="decimal" className={inputClass} {...register("units.0.purchasePrice")} onFocus={selectOnFocus} />
             </Field>
           )}
           {hasBig && (
             <Field label={`سعر بيع ${bigName}`} error={errors.units?.[0]?.salePrice?.message}>
-              <input inputMode="decimal" className={inputClass} {...register("units.0.salePrice")} />
+              <input inputMode="decimal" className={inputClass} {...register("units.0.salePrice")} onFocus={selectOnFocus} />
             </Field>
           )}
           {(!hasBig || buyInBase) && (
             <Field label={`سعر شراء ${baseName}`} error={errors.purchasePrice?.message}>
-              <input inputMode="decimal" className={inputClass} {...register("purchasePrice")} />
+              <input inputMode="decimal" className={inputClass} {...register("purchasePrice")} onFocus={selectOnFocus} />
               {!pieceCost?.trim() && (
                 <span className="mt-1 block text-xs text-amber-600 dark:text-amber-400">
                   فاضي — هيتحسب الربح بتكلفة صفر لحد ما تسجّل أول عملية شراء فعلية
@@ -394,7 +394,7 @@ export default function ProductForm({ productId, profile, categories, brands, un
             </Field>
           )}
           <Field label="هامش الربح %" error={errors.marginPercent?.message}>
-            <input inputMode="decimal" className={inputClass} {...register("marginPercent")} />
+            <input inputMode="decimal" className={inputClass} {...register("marginPercent")} onFocus={selectOnFocus} />
             <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
               لو اتملى، سعر البيع هيتحسب تلقائيًا = التكلفة + هذه النسبة (بدل إدخاله يدويًا)
             </span>
@@ -406,7 +406,7 @@ export default function ProductForm({ productId, profile, categories, brands, un
             <div>
               سعر بيع {baseName}:{" "}
               {editPiece || !hasBig ? (
-                <input inputMode="decimal" aria-label="سعر بيع القطعة" className={`${inputClass} !inline-block !w-28`} {...register("salePrice")} />
+                <input inputMode="decimal" aria-label="سعر بيع القطعة" className={`${inputClass} !inline-block !w-28`} {...register("salePrice")} onFocus={selectOnFocus} />
               ) : (
                 <strong>{money(preview?.piecePrice)}</strong>
               )}
@@ -424,7 +424,7 @@ export default function ProductForm({ productId, profile, categories, brands, un
 
         <div className="grid gap-3 md:grid-cols-3">
           <Field label={`حد إعادة الطلب (${baseName})`} error={errors.minStockQty?.message}>
-            <input inputMode="decimal" className={inputClass} {...register("minStockQty")} />
+            <input inputMode="decimal" className={inputClass} {...register("minStockQty")} onFocus={selectOnFocus} />
           </Field>
         </div>
         <div className="flex flex-wrap gap-6 text-sm">
@@ -465,10 +465,10 @@ export default function ProductForm({ productId, profile, categories, brands, un
           {qtyDiscounts.fields.map((f, i) => (
             <div key={f.id} className="grid items-end gap-3 md:grid-cols-[1fr_1fr_auto]">
               <Field label={`من كمية (${baseName})`} error={errors.qtyDiscounts?.[i]?.minQty?.message}>
-                <input inputMode="decimal" className={inputClass} {...register(`qtyDiscounts.${i}.minQty`)} />
+                <input inputMode="decimal" className={inputClass} {...register(`qtyDiscounts.${i}.minQty`)} onFocus={selectOnFocus} />
               </Field>
               <Field label={`سعر ${baseName} عند هذه الكمية`} error={errors.qtyDiscounts?.[i]?.unitPrice?.message}>
-                <input inputMode="decimal" className={inputClass} {...register(`qtyDiscounts.${i}.unitPrice`)} />
+                <input inputMode="decimal" className={inputClass} {...register(`qtyDiscounts.${i}.unitPrice`)} onFocus={selectOnFocus} />
               </Field>
               <button type="button" className={`${btnGhost} text-red-600`} onClick={() => qtyDiscounts.remove(i)}>
                 <Trash2 size={14} /> إزالة
@@ -503,10 +503,10 @@ export default function ProductForm({ productId, profile, categories, brands, un
                   <input dir="ltr" className={inputClass} {...register(`variants.${i}.sku`)} />
                 </Field>
                 <Field label="سعر الشراء" error={errors.variants?.[i]?.purchasePrice?.message}>
-                  <input inputMode="decimal" className={inputClass} {...register(`variants.${i}.purchasePrice`)} />
+                  <input inputMode="decimal" className={inputClass} {...register(`variants.${i}.purchasePrice`)} onFocus={selectOnFocus} />
                 </Field>
                 <Field label="سعر البيع" error={errors.variants?.[i]?.salePrice?.message}>
-                  <input inputMode="decimal" className={inputClass} {...register(`variants.${i}.salePrice`)} />
+                  <input inputMode="decimal" className={inputClass} {...register(`variants.${i}.salePrice`)} onFocus={selectOnFocus} />
                 </Field>
               </div>
               <Controller control={control} name={`variants.${i}.barcodes`} render={({ field }) => <BarcodeInput value={field.value} onChange={field.onChange} />} />

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import Modal from "../../components/Modal";
-import { btnGhost, btnPrimary, inputClass } from "../../components/ui";
+import { btnGhost, btnPrimary, inputClass, selectOnFocus } from "../../components/ui";
 import type { DiscountInput } from "../../services/api";
 
 export default function DiscountDialog({
@@ -33,7 +33,7 @@ export default function DiscountDialog({
             <input type="radio" checked={kind === "amount"} onChange={() => setKind("amount")} /> مبلغ (جنيه)
           </label>
         </div>
-        <input autoFocus inputMode="decimal" className={inputClass} value={value} onChange={(e) => setValue(e.target.value)} placeholder="اتركه فارغًا لإلغاء الخصم" />
+        <input autoFocus inputMode="decimal" className={inputClass} value={value} onChange={(e) => setValue(e.target.value)} onFocus={selectOnFocus} placeholder="اتركه فارغًا لإلغاء الخصم" />
         <div className="flex justify-end gap-2">
           <button type="button" className={btnGhost} onClick={onClose}>إلغاء</button>
           <button type="submit" className={btnPrimary}>تطبيق</button>

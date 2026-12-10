@@ -2,7 +2,7 @@ import { Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
-import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
+import { btnGhost, btnPrimary, cardClass, inputClass, selectOnFocus } from "../../components/ui";
 import { formatDateTime, formatMoney } from "../../lib/format";
 import { api, type ExpenseCategory, type ExpenseReport } from "../../services/api";
 
@@ -81,7 +81,7 @@ export default function ExpensesTab() {
               <select className={`${inputClass} mt-1`} value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>{active.map((c) => <option key={c.id} value={c.id}>{c.nameAr}</option>)}</select>
             </label>
             <div className="flex gap-2">
-              <input className={inputClass} dir="ltr" inputMode="decimal" placeholder="المبلغ (ج.م)" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} autoFocus />
+              <input className={inputClass} dir="ltr" inputMode="decimal" placeholder="المبلغ (ج.م)" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} onFocus={selectOnFocus} autoFocus />
               <select className={`${inputClass} w-28`} value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value as "cash" | "card" })}><option value="cash">نقدي</option><option value="card">كارت</option></select>
             </div>
             <input className={inputClass} placeholder="البيان" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
