@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
 import { btnPrimary, inputClass } from "../../components/ui";
+import { formatDateTime } from "../../lib/format";
 import { api, type AuditRow, type UserRecord } from "../../services/api";
 
 const EVENT_LABEL: Record<string, string> = {
@@ -112,7 +113,7 @@ export default function AuditSection() {
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} className={`border-t border-slate-100 dark:border-slate-700 ${r.success ? "" : "text-red-700"}`}>
-                <td className="whitespace-nowrap py-1.5 text-xs">{new Date(r.createdAt).toLocaleString("en-US")}</td>
+                <td className="whitespace-nowrap py-1.5 text-xs">{formatDateTime(r.createdAt)}</td>
                 <td>{r.username || "—"}</td>
                 <td>{EVENT_LABEL[r.event] ?? r.event}{r.approvedBy ? " ✓" : ""}</td>
                 <td className="text-xs text-slate-600 dark:text-slate-300">{r.detail}</td>

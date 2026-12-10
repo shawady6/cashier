@@ -4,6 +4,7 @@ import Modal from "../../components/Modal";
 import Alert from "../../components/Alert";
 import { receiptSettings } from "../../components/Receipt";
 import { btnGhost, btnPrimary, inputClass } from "../../components/ui";
+import { formatDate } from "../../lib/format";
 import { renderTestPage } from "../../lib/receiptRaster";
 import { scannerConfig } from "../../lib/scanner";
 import { api, type PrinterInfo, type UpdateInfo, type UpdateProgress } from "../../services/api";
@@ -380,7 +381,7 @@ function UpdatesPanel() {
         <div className="space-y-3 rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-900">
           <div>
             يتوفر إصدار <span dir="ltr" className="font-semibold">{info.version}</span>
-            {info.date ? ` · ${new Date(info.date).toLocaleDateString("en-US")}` : ""}
+            {info.date ? ` · ${formatDate(info.date)}` : ""}
           </div>
           {info.notes && <div className="whitespace-pre-wrap">{info.notes}</div>}
           <button type="button" className={btnPrimary} disabled={installing} onClick={() => setConfirm(true)}>

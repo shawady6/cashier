@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
 import { btnGhost, btnPrimary, inputClass } from "../../components/ui";
+import { formatDateTime } from "../../lib/format";
 import { api, type AppFolders, type BackupCheck, type BackupInfo } from "../../services/api";
 import { useSettingsStore } from "../../store/settingsStore";
 
@@ -227,7 +228,7 @@ export default function BackupSection() {
                 const c = checks[k];
                 return (
                   <tr key={k} className="border-b border-slate-100 dark:border-slate-700/60">
-                    <td className="py-2">{new Date(b.modifiedAt * 1000).toLocaleString("en-US")}</td>
+                    <td className="py-2">{formatDateTime(new Date(b.modifiedAt * 1000).toISOString())}</td>
                     <td>{KIND_LABEL[b.kind]}</td>
                     <td>{b.location === "local" ? "داخل البرنامج" : "خارجي"}</td>
                     <td>{formatSize(b.sizeBytes)}</td>
@@ -268,7 +269,7 @@ export default function BackupSection() {
         <Modal title="استعادة نسخة احتياطية" onClose={() => setRestoring(null)}>
           <div className="space-y-4 text-sm">
             <p>
-              ستُستبدل بيانات البرنامج الحالية بنسخة {new Date(restoring.modifiedAt * 1000).toLocaleString("en-US")}، وكل ما سُجّل بعدها لن يظهر. تُحفظ نسخة أمان من البيانات الحالية قبل الاستبدال، ثم يُعاد تشغيل البرنامج.
+              ستُستبدل بيانات البرنامج الحالية بنسخة {formatDateTime(new Date(restoring.modifiedAt * 1000).toISOString())}، وكل ما سُجّل بعدها لن يظهر. تُحفظ نسخة أمان من البيانات الحالية قبل الاستبدال، ثم يُعاد تشغيل البرنامج.
             </p>
             <div className="flex gap-3">
               <button type="button" className={btnPrimary} disabled={busy} onClick={() => void restore(restoring)}>

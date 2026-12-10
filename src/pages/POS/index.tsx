@@ -5,7 +5,7 @@ import { useConfirm } from "../../components/ConfirmProvider";
 import Modal from "../../components/Modal";
 import ReceiptDialog from "../../components/ReceiptDialog";
 import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
-import { formatBigUnitStock, formatMoney, formatQty } from "../../lib/format";
+import { formatBigUnitStock, formatMoney, formatQty, formatTime } from "../../lib/format";
 import { isThermal, printSaleThermal, shouldOpenDrawer } from "../../lib/printing";
 import { scannerConfig, useGlobalScan } from "../../lib/scanner";
 import { receiptSettings } from "../../components/Receipt";
@@ -60,7 +60,7 @@ export default function PosPage() {
   async function suspend() {
     if (!hasItems) return;
     try {
-      const label = `فاتورة ${new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}`;
+      const label = `فاتورة ${formatTime(new Date().toISOString())}`;
       await api.suspendSale(label, cart.serialize());
       cart.clear();
       notify("تم تعليق الفاتورة", "ok");

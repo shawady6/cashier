@@ -4,6 +4,7 @@ import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
 import { useConfirm } from "../../components/ConfirmProvider";
 import { btnGhost, btnPrimary } from "../../components/ui";
+import { formatDateTime } from "../../lib/format";
 import { api, type SuspendedSale } from "../../services/api";
 
 export default function SuspendedDialog({ onResume, onClose }: { onResume: (s: SuspendedSale) => void; onClose: () => void }) {
@@ -44,7 +45,7 @@ export default function SuspendedDialog({ onResume, onClose }: { onResume: (s: S
             <li key={s.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-3 dark:border-slate-700">
               <div>
                 <div className="font-medium">{s.label || "فاتورة معلّقة"}</div>
-                <div className="text-xs text-slate-500">{new Date(s.createdAt).toLocaleString("en-US")} · {count} بند</div>
+                <div className="text-xs text-slate-500">{formatDateTime(s.createdAt)} · {count} بند</div>
               </div>
               <div className="flex gap-2">
                 <button className={btnPrimary} onClick={() => resume(s.id)}><Play size={14} /> استرجاع</button>

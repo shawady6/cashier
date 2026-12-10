@@ -1,4 +1,4 @@
-import { formatMoney, formatQty } from "./format";
+import { formatDateTime, formatMoney, formatQty } from "./format";
 import type { SaleDetail } from "../services/api";
 import type { ReceiptSettings } from "../components/Receipt";
 
@@ -93,7 +93,7 @@ export function receiptLines(sale: SaleDetail, s: ReceiptSettings): Line[] {
   if (s.phone) L.push({ center: s.phone });
   L.push({ rule: true });
   L.push({ start: "فاتورة", end: sale.invoiceNo });
-  L.push({ start: "التاريخ", end: new Date(sale.createdAt).toLocaleString("en-US") });
+  L.push({ start: "التاريخ", end: formatDateTime(sale.createdAt) });
   L.push({ rule: true });
   for (const i of sale.items) {
     L.push({ start: `${i.nameAr}${i.variantName ? ` - ${i.variantName}` : ""}`, bold: true });
@@ -133,7 +133,7 @@ export function renderTestPage(s: ReceiptSettings): RasterPayload {
     { rule: true },
     { start: "الإجمالي", end: formatMoney(10750), big: true },
     { rule: true },
-    { center: new Date().toLocaleString("en-US") },
+    { center: formatDateTime(new Date().toISOString()) },
     { center: "0123456789 ABC abc" },
   ];
   return renderLines(L, dotsFor(s.paperWidth));

@@ -18,16 +18,38 @@ export function formatQty(milli: number): string {
 /**
  * تنسيق تاريخ/وقت قادم من Rust (ISO-8601 بتوقيت UTC) بالتوقيت المحلي للجهاز.
  * ممنوع قطع النص (slice) على التاريخ الخام مباشرة — ده بيعرض UTC بدل المحلي.
+ * نستخدم en-GB (يوم/شهر/سنة بأرقام لاتينية، وقت 24 ساعة) بدل en-US لأن ترتيب
+ * شهر/يوم الأمريكي (MM/DD) بيلخبط في مصر واللي بيستخدموا يوم/شهر، وبيتقرأ غلط
+ * أحيانًا كأنه تاريخ تاني خالص (3/4 تفهم 4 مارس بدل 3 أبريل).
  */
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleString("en-US", {
+  return new Date(iso).toLocaleString("en-GB", {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
+    hour12: false,
   });
+}
+
+/** نفس formatDateTime لكن اليوم فقط (بدون الوقت)، لعرض تاريخ يوم/شهر/سنة متسق. */
+export function formatDate(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleDateString("en-GB", { year: "numeric", month: "2-digit", day: "2-digit" });
+}
+
+/** الوقت فقط (24 ساعة)، لعرض ساعة/دقيقة متسقة بدون صيغة AM/PM الأمريكية. */
+export function formatTime(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
+/** تاريخ+وقت مختصر (يوم/شهر، ساعة:دقيقة) لجداول ضيقة مثل سجل المرتجعات. */
+export function formatShortDateTime(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
 /** نص صالح للإدخال (لاتيني) من قروش، لتعبئة حقول التعديل فقط. */

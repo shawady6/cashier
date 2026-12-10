@@ -6,7 +6,7 @@ import PageHeader from "../../components/PageHeader";
 import StatCard from "../../components/StatCard";
 import Tabs from "../../components/Tabs";
 import { btnGhost, cardClass, inputClass } from "../../components/ui";
-import { formatBp, formatMoney, formatQty } from "../../lib/format";
+import { formatBp, formatDate, formatMoney, formatQty } from "../../lib/format";
 import {
   api,
   type CsvKind,
@@ -196,7 +196,7 @@ export default function ReportsPage() {
                         <div className="w-1/2 rounded-t bg-teal-500" style={{ height: `${(d.totalMinor / max) * 100}%` }} title={`المبيعات: ${formatMoney(d.totalMinor)}`} />
                         <div className="w-1/2 rounded-t bg-amber-400" style={{ height: `${(Math.max(d.profitMinor, 0) / max) * 100}%` }} title={`الربح: ${formatMoney(d.profitMinor)}`} />
                       </div>
-                      <span className="text-xs text-slate-500">{new Date(`${d.day}T00:00:00`).toLocaleDateString("en-US", { month: "numeric", day: "numeric" })}</span>
+                      <span className="text-xs text-slate-500">{new Date(`${d.day}T00:00:00`).toLocaleDateString("en-GB", { month: "numeric", day: "numeric" })}</span>
                     </div>
                   );
                 })}
@@ -215,7 +215,7 @@ export default function ReportsPage() {
               {sales.byDay.length === 0 && <Empty cols={6} />}
               {[...sales.byDay].reverse().map((d) => (
                 <tr key={d.day} className="border-t border-slate-100 dark:border-slate-700">
-                  <td className={td}>{new Date(`${d.day}T00:00:00`).toLocaleDateString("en-US")}</td>
+                  <td className={td}>{formatDate(`${d.day}T00:00:00`)}</td>
                   <td className={td}>{d.invoices.toLocaleString("en-US")}</td>
                   <td className={td}>{formatMoney(d.totalMinor)}</td>
                   <td className={td}>{d.returnsMinor > 0 ? formatMoney(d.returnsMinor) : "—"}</td>

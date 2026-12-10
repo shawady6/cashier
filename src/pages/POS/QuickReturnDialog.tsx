@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
 import { inputClass } from "../../components/ui";
-import { formatMoney } from "../../lib/format";
+import { formatMoney, formatShortDateTime } from "../../lib/format";
 import ReturnDialog from "../Sales/ReturnDialog";
 import { api, type SaleDetail, type SaleListItem } from "../../services/api";
 
@@ -96,7 +96,7 @@ export default function QuickReturnDialog({
                 onClick={() => void open(r.id)}
               >
                 <td className="p-2 text-end" dir="ltr">{r.invoiceNo}</td>
-                <td className="p-2 text-end" dir="ltr">{new Date(r.createdAt).toLocaleString("en-US", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}</td>
+                <td className="p-2 text-end" dir="ltr">{formatShortDateTime(r.createdAt)}</td>
                 <td className="p-2">{r.customerName ?? "—"}</td>
                 <td className="p-2">{formatMoney(r.totalMinor)}</td>
               </tr>
