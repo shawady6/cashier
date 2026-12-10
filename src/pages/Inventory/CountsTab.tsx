@@ -20,6 +20,7 @@ export default function CountsTab() {
   const [reveal, setReveal] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [confirmFinalize, setConfirmFinalize] = useState(false);
 
   const load = useCallback(() => {
     api.listCounts().then(setRows).catch((e) => setError(String(e)));
@@ -33,12 +34,33 @@ export default function CountsTab() {
       const d = await api.getCount(id);
       setDetail(d);
       setReveal(d.header.status !== "open");
+      setConfirmFinalize(false);
       setVals(Object.fromEntries(d.items.map((i) => [i.id, i.countedQtyMilli == null ? "" : milliToInput(i.countedQtyMilli)])));
     } catch (e) {
       setError(String(e));
     }
   }
   const lines = () => Object.entries(vals).map(([itemId, v]) => ({ itemId, countedQty: v.trim() === "" ? null : v }));
+
+  /** ملخص قبل الاعتماد: كام صنف اتعدّ، كام لسه فاضي، وكام فيه فرق عن رصيد النظام —
+   * عشان محدش يعتمد الجرد وهو فاكر إن كل الأصناف اتعدّت وهي لسه ماتلمستش. */
+  function finalizeSummary() {
+    const items = detail?.items ?? [];
+    let counted = 0;
+    let uncounted = 0;
+    let withDiff = 0;
+    for (const i of items) {
+      const v = (vals[i.id] ?? "").trim();
+      if (v === "") {
+        uncounted++;
+        continue;
+      }
+      counted++;
+      const m = /^\d+(\.\d{1,3})?$/.test(v) ? Math.round(Number(v) * 1000) : null;
+      if (m != null && m !== i.systemQtyMilli) withDiff++;
+    }
+    return { total: items.length, counted, uncounted, withDiff };
+  }
 
   async function create() {
     if (!newWh) return;
@@ -111,7 +133,7 @@ export default function CountsTab() {
         </Modal>
       )}
       {detail && (
-        <Modal title={`جرد ${detail.header.countNo} — ${detail.header.warehouseName}`} onClose={() => setDetail(null)} wide>
+        <Modal title={`جرد ${detail.header.countNo} — ${detail.header.warehouseName}`} onClose={() => { setDetail(null); setConfirmFinalize(false); }} wide>
           <div className="space-y-3">
             {error && <Alert kind="error">{error}</Alert>}
             {editable && (
@@ -148,11 +170,40 @@ export default function CountsTab() {
                 </tbody>
               </table>
             </div>
-            {editable && (
+            {editable && confirmFinalize && (() => {
+              const s = finalizeSummary();
+              return (
+                <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-700 dark:bg-amber-900/20">
+                  <p>
+                    من إجمالي {s.total} صنف: اتعدّ {s.counted}، وفيه فرق عن رصيد النظام في {s.withDiff} صنف
+                    {s.uncounted > 0 ? `، و${s.uncounted} صنف لسه ما اتعدّش.` : "."}
+                  </p>
+                  {s.uncounted > 0 && (
+                    <Alert kind="error">
+                      {s.uncounted} صنف لسه ما اتعدّش. رصيدهم في النظام هيفضل زي ما هو من غير أي تعديل —
+                      لو ده مش مقصود، ارجع وأكمل عدّهم الأول.
+                    </Alert>
+                  )}
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <button className={btnGhost} onClick={() => setConfirmFinalize(false)}>رجوع</button>
+                    <button
+                      className={btnPrimary}
+                      onClick={() => {
+                        setConfirmFinalize(false);
+                        void run(async () => { await api.saveCountLines(detail.header.id, lines()); await api.finalizeCount(detail.header.id); }, "تم اعتماد الجرد وتطبيق الفروق", true);
+                      }}
+                    >
+                      تأكيد الاعتماد
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
+            {editable && !confirmFinalize && (
               <div className="flex flex-wrap justify-end gap-2">
                 <button className={btnGhost} onClick={() => run(() => api.cancelCount(detail.header.id), "تم إلغاء الجرد", true)}>إلغاء الجرد</button>
                 <button className={btnGhost} onClick={() => run(() => api.saveCountLines(detail.header.id, lines()), "تم حفظ الأرقام")}>حفظ</button>
-                <button className={btnPrimary} onClick={() => run(async () => { await api.saveCountLines(detail.header.id, lines()); await api.finalizeCount(detail.header.id); }, "تم اعتماد الجرد وتطبيق الفروق", true)}>اعتماد الجرد</button>
+                <button className={btnPrimary} onClick={() => setConfirmFinalize(true)}>اعتماد الجرد</button>
               </div>
             )}
           </div>
