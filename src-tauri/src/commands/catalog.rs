@@ -71,7 +71,7 @@ pub async fn preview_product_prices(state: State<'_, AppState>, input: products:
 }
 
 #[tauri::command]
-pub async fn save_product(state: State<'_, AppState>, input: ProductInput) -> Result<String, AppError> {
+pub async fn save_product(state: State<'_, AppState>, mut input: ProductInput) -> Result<String, AppError> {
     let actor = crate::commands::guard_actor(&state, "save_product").await?;
     // نسجّل تغيير السعر الأساسي (شراء/بيع) في سجل التدقيق — نقارن القديم بالجديد قبل الحفظ
     // لأن الحفظ بيكتب فوق القيم القديمة مباشرة.
@@ -79,6 +79,11 @@ pub async fn save_product(state: State<'_, AppState>, input: ProductInput) -> Re
         Some(id) => products::get(&state.db, id).await.ok(),
         None => None,
     };
+    // لو المستخدم مش شايف التكلفة، سعر الشراء اللي وصل كان أساسًا صفر محجوب من الواجهة؛
+    // نرجّع القيم القديمة قبل الحفظ بدل ما نصفّر سعر الشراء الحقيقي بالغلط.
+    if !actor.has("view_cost") {
+        products::validate::restore_hidden_purchase_prices(&mut input, old.as_ref());
+    }
     let id = products::save(&state.db, &input).await?;
     if let Some(old) = old {
         let new_purchase = crate::app_core::money::parse_minor(&input.purchase_price).unwrap_or(old.purchase_price);

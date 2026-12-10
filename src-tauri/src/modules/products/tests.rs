@@ -64,6 +64,51 @@ async fn creates_product_with_money_in_minor_units() {
 }
 
 #[tokio::test]
+async fn restoring_hidden_purchase_price_keeps_old_value_on_update_and_zeros_on_create() {
+    let pool = memory_pool().await;
+    let mut created = input("أرز");
+    created.variants = vec![{
+        let mut v = variant("كيس 5 كجم");
+        v.purchase_price = "90".into();
+        v.sale_price = "120".into();
+        v
+    }];
+    let id = save(&pool, &created).await.unwrap();
+    let old = get(&pool, &id).await.unwrap();
+    assert_eq!(old.purchase_price, 1000);
+    let variant_id = old.variants[0].id.clone();
+
+    // تحديث لمنتج موجود: المستخدم اللي مش شايف التكلفة بعت سعر شراء صفر (القيمة
+    // المحجوبة في الواجهة)؛ لازم يترجّع لسعر الشراء القديم الحقيقي بدل ما يتصفّر.
+    let mut edit = input("أرز");
+    edit.id = Some(id.clone());
+    edit.purchase_price = "0".into();
+    edit.sale_price = "15".into(); // تعديل سعر البيع مسموح ومش بيتأثر
+    edit.variants = vec![{
+        let mut v = variant("كيس 5 كجم");
+        v.id = Some(variant_id);
+        v.purchase_price = "0".into();
+        v.sale_price = "130".into();
+        v
+    }];
+    super::validate::restore_hidden_purchase_prices(&mut edit, Some(&old));
+    assert_eq!(edit.purchase_price, "10.00"); // 1000 قرش = 10 جنيه
+    assert_eq!(edit.variants[0].purchase_price, "90.00");
+    assert_eq!(edit.sale_price, "15"); // سعر البيع يفضل زي ما وصل
+
+    let saved_id = save(&pool, &edit).await.unwrap();
+    let after = get(&pool, &saved_id).await.unwrap();
+    assert_eq!(after.purchase_price, 1000); // سعر الشراء لم يتغير فعليًا
+    assert_eq!(after.sale_price, 1500);
+
+    // منتج جديد (من غير old): لازم سعر الشراء يتصفّر بدل ما ياخد قيمة عشوائية.
+    let mut fresh = input("سكر");
+    fresh.purchase_price = "7".into();
+    super::validate::restore_hidden_purchase_prices(&mut fresh, None);
+    assert_eq!(fresh.purchase_price, "0");
+}
+
+#[tokio::test]
 async fn duplicate_barcode_is_rejected_and_nothing_is_saved() {
     let pool = memory_pool().await;
     let mut a = input("منتج أ");

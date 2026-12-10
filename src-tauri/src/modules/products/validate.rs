@@ -3,11 +3,11 @@
 use std::collections::HashSet;
 
 use crate::app_core::error::AppError;
-use crate::app_core::money::{div_round, parse_minor, parse_percent_bp};
+use crate::app_core::money::{div_round, format_minor, parse_minor, parse_percent_bp};
 use crate::app_core::quantity::parse_factor;
 use crate::app_core::text::ascii_digits;
 
-use super::model::{ProductInput, ProductUnitInput, QtyDiscountInput, VariantInput};
+use super::model::{ProductDetail, ProductInput, ProductUnitInput, QtyDiscountInput, VariantInput};
 
 pub fn err<T>(msg: impl Into<String>) -> Result<T, AppError> {
     Err(AppError::Validation(msg.into()))
@@ -328,6 +328,39 @@ pub struct PricePreview {
 
 fn opt_minor(v: &Option<String>) -> Option<i64> {
     v.as_deref().map(str::trim).filter(|s| !s.is_empty()).and_then(|s| parse_minor(s).ok())
+}
+
+/// المستخدم اللي عنده صلاحية تعديل منتج بس من غير صلاحية view_cost بيشوف سعر الشراء
+/// محجوبًا (= صفر) في الواجهة. لو اتحفظ الإدخال زي ما وصل كان هيصفّر سعر الشراء
+/// الحقيقي في القاعدة بالغلط. فبنرجّع القيم القديمة (أو صفر لمنتج جديد) قبل الحفظ،
+/// بغض النظر عن أي قيمة وصلت فعليًا لحقول سعر الشراء.
+pub fn restore_hidden_purchase_prices(input: &mut ProductInput, old: Option<&ProductDetail>) {
+    match old {
+        Some(old) => {
+            input.purchase_price = format_minor(old.purchase_price);
+            for v in &mut input.variants {
+                if let Some(vid) = &v.id {
+                    if let Some(old_v) = old.variants.iter().find(|x| &x.id == vid) {
+                        v.purchase_price = format_minor(old_v.purchase_price);
+                    }
+                }
+            }
+            for u in &mut input.units {
+                if let Some(old_u) = old.units.iter().find(|x| x.unit_id == u.unit_id) {
+                    u.purchase_price = old_u.purchase_price_minor.map(format_minor);
+                }
+            }
+        }
+        None => {
+            input.purchase_price = "0".into();
+            for v in &mut input.variants {
+                v.purchase_price = "0".into();
+            }
+            for u in &mut input.units {
+                u.purchase_price = None;
+            }
+        }
+    }
 }
 
 pub fn preview_prices(i: &PricePreviewInput) -> PricePreview {

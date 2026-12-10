@@ -12,6 +12,7 @@ import {
   type ProductListItem,
   type Unit,
 } from "../../services/api";
+import { useAuthStore } from "../../store/authStore";
 import { useSettingsStore } from "../../store/settingsStore";
 import ProductForm from "./ProductForm";
 import OpeningStock from "./OpeningStock";
@@ -19,6 +20,7 @@ import StockDialog from "./StockDialog";
 
 export default function ProductsPage() {
   const profileCode = useSettingsStore((s) => s.settings.business_profile_code);
+  const canSeeCost = useAuthStore((s) => s.session?.permissions.includes("view_cost") ?? false);
   const [products, setProducts] = useState<ProductListItem[]>([]);
   const [categories, setCategories] = useState<LookupItem[]>([]);
   const [brands, setBrands] = useState<LookupItem[]>([]);
@@ -145,7 +147,7 @@ export default function ProductsPage() {
                 <td className="px-4 py-2">{[p.categoryName, p.brandName].filter(Boolean).join(" / ") || "—"}</td>
                 <td className="px-4 py-2 text-end" dir="ltr">{p.firstBarcode ?? "—"}</td>
                 <td className="px-4 py-2">{p.baseUnitName}</td>
-                <td className="px-4 py-2">{formatMoney(p.purchasePrice)}</td>
+                <td className="px-4 py-2">{canSeeCost ? formatMoney(p.purchasePrice) : <span className="text-slate-400">—</span>}</td>
                 <td className="px-4 py-2 font-semibold">{formatMoney(p.salePrice)}</td>
                 <td className={`px-4 py-2 ${p.stockQty <= 0 ? "text-red-600" : p.minStockQty > 0 && p.stockQty <= p.minStockQty ? "text-amber-600" : ""}`}>
                   {formatQty(p.stockQty)}
