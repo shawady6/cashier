@@ -15,6 +15,7 @@ use crate::modules::auth::{self, now_secs, AuthStatus, LoginName, OwnerSetup, Ro
 pub struct PermissionInfo {
     pub key: String,
     pub label: String,
+    pub group: String,
 }
 
 #[tauri::command]
@@ -125,7 +126,7 @@ pub async fn set_my_pref(state: State<'_, AppState>, key: String, value: String)
 #[tauri::command]
 pub async fn list_permissions(state: State<'_, AppState>) -> Result<Vec<PermissionInfo>, AppError> {
     guard(&state, "list_permissions").await?;
-    Ok(PERMISSIONS.iter().map(|(k, l)| PermissionInfo { key: k.to_string(), label: l.to_string() }).collect())
+    Ok(PERMISSIONS.iter().map(|(k, l, g)| PermissionInfo { key: k.to_string(), label: l.to_string(), group: g.to_string() }).collect())
 }
 
 #[tauri::command]

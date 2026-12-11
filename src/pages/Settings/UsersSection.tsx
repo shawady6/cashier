@@ -1,15 +1,47 @@
 import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
-import { KeyRound, Pencil, Shield, ShieldOff, Eraser } from "lucide-react";
+import { KeyRound, Pencil, Shield, ShieldOff, Eraser, Eye, EyeOff, Wand2 } from "lucide-react";
 import { btnGhost, btnPrimary, inputClass, selectOnFocus } from "../../components/ui";
 import IconBtn, { IconBtnRow } from "../../components/IconBtn";
 import { formatDateTime } from "../../lib/format";
 import { api, type PermissionInfo, type RoleRecord, type UserRecord } from "../../services/api";
 import { useSettingsStore } from "../../store/settingsStore";
 import { useAuthStore } from "../../store/authStore";
+import { useConfirm } from "../../components/ConfirmProvider";
 
 type Msg = { ok: boolean; text: string } | null;
+
+// مولّد باسورد عشوائي قوي (أحرف كبيرة/صغيرة/أرقام/رمز) بطول كافٍ دايمًا مهما كان الحد الأدنى المطلوب.
+function generatePassword(minLen: number): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%";
+  const len = Math.max(minLen, 10);
+  const bytes = new Uint32Array(len);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => chars[b % chars.length]).join("");
+}
+
+function PasswordField({ value, onChange, minPassword }: { value: string; onChange: (v: string) => void; minPassword: number }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="mt-1 flex gap-1">
+      <input
+        dir="ltr"
+        type={show ? "text" : "password"}
+        className={`${inputClass} flex-1`}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        autoComplete="new-password"
+      />
+      <IconBtn label={show ? "إخفاء الباسورد" : "إظهار الباسورد"} onClick={() => setShow((s) => !s)}>
+        {show ? <EyeOff size={16} /> : <Eye size={16} />}
+      </IconBtn>
+      <IconBtn label="توليد باسورد قوي" onClick={() => { onChange(generatePassword(minPassword)); setShow(true); }}>
+        <Wand2 size={16} />
+      </IconBtn>
+    </div>
+  );
+}
 
 const SEC_SETTINGS: { key: string; label: string; type: "num" | "bool"; min?: number; max?: number; hint?: string }[] = [
   { key: "sec_idle_minutes", label: "القفل التلقائي بعد (دقائق، 0 = إيقاف)", type: "num", min: 0, max: 240 },
@@ -30,6 +62,7 @@ export default function UsersSection() {
   const settings = useSettingsStore((s) => s.settings);
   const update = useSettingsStore((s) => s.update);
   const me = useAuthStore((s) => s.session);
+  const confirm = useConfirm();
 
   const load = useCallback(async () => {
     try {
@@ -106,7 +139,13 @@ export default function UsersSection() {
                         <IconBtn
                           label={u.isActive ? "تعطيل الحساب" : "تفعيل الحساب"}
                           danger={u.isActive}
-                          onClick={() => void run(() => api.setUserActive(u.id, !u.isActive), u.isActive ? "تم التعطيل" : "تم التفعيل")}
+                          onClick={() =>
+                            void (u.isActive
+                              ? confirm(`تعطيل حساب "${u.displayName}"؟ لن يقدر يسجّل دخول بعد كده.`, { danger: true, confirmLabel: "تعطيل الحساب" }).then(
+                                  (ok) => ok && run(() => api.setUserActive(u.id, false), "تم التعطيل"),
+                                )
+                              : run(() => api.setUserActive(u.id, true), "تم التفعيل"))
+                          }
                         >
                           {u.isActive ? <ShieldOff size={16} /> : <Shield size={16} />}
                         </IconBtn>
@@ -143,7 +182,16 @@ export default function UsersSection() {
                   <span className="text-xs text-slate-400">ثابت</span>
                 )}
                 {!r.isSystem && r.userCount === 0 && (
-                  <button className="text-red-600 hover:underline" onClick={() => void run(() => api.deleteRole(r.id), "تم حذف الدور")}>حذف</button>
+                  <button
+                    className="text-red-600 hover:underline"
+                    onClick={() =>
+                      void confirm(`حذف الدور "${r.name}"؟ ده إجراء لا يمكن التراجع عنه.`, { danger: true, confirmLabel: "حذف الدور" }).then(
+                        (ok) => ok && run(() => api.deleteRole(r.id), "تم حذف الدور"),
+                      )
+                    }
+                  >
+                    حذف
+                  </button>
                 )}
               </span>
             </li>
@@ -198,6 +246,7 @@ export default function UsersSection() {
       {resetFor && (
         <ResetModal
           user={resetFor}
+          minPassword={Number(settings.sec_min_password ?? 8)}
           onClose={() => setResetFor(null)}
           onSave={async (pw, must) => {
             const ok = await run(() => api.resetUserPassword(resetFor.id, pw, must), "تم تغيير الباسورد");
@@ -217,22 +266,34 @@ export default function UsersSection() {
               <input dir="ltr" inputMode="decimal" className={`${inputClass} mt-1`} value={editRole.pct} onChange={(e) => setEditRole({ ...editRole, pct: e.target.value })} onFocus={selectOnFocus} />
               <span className="text-xs text-slate-500">فوق هذا الحد يحتاج الكاشير موافقة مدير.</span>
             </label>
-            <fieldset className="grid gap-1 sm:grid-cols-2">
+            <fieldset className="max-h-80 space-y-3 overflow-y-auto">
               <legend className="mb-1 text-sm font-semibold">الصلاحيات</legend>
-              {perms.map((p) => (
-                <label key={p.key} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={editRole.permissions.includes(p.key)}
-                    onChange={(e) =>
-                      setEditRole({
-                        ...editRole,
-                        permissions: e.target.checked ? [...editRole.permissions, p.key] : editRole.permissions.filter((x) => x !== p.key),
-                      })
-                    }
-                  />
-                  {p.label}
-                </label>
+              {Object.entries(
+                perms.reduce<Record<string, PermissionInfo[]>>((acc, p) => {
+                  (acc[p.group] ??= []).push(p);
+                  return acc;
+                }, {}),
+              ).map(([group, items]) => (
+                <div key={group}>
+                  <p className="mb-1 text-xs font-semibold text-slate-500">{group}</p>
+                  <div className="grid gap-1 sm:grid-cols-2">
+                    {items.map((p) => (
+                      <label key={p.key} className="flex items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={editRole.permissions.includes(p.key)}
+                          onChange={(e) =>
+                            setEditRole({
+                              ...editRole,
+                              permissions: e.target.checked ? [...editRole.permissions, p.key] : editRole.permissions.filter((x) => x !== p.key),
+                            })
+                          }
+                        />
+                        {p.label}
+                      </label>
+                    ))}
+                  </div>
+                </div>
               ))}
             </fieldset>
             <div className="flex gap-2">
@@ -295,7 +356,7 @@ function UserModal({
           <>
             <label className="block text-sm">
               باسورد مبدئي (لا يقل عن {minPassword} أحرف)
-              <input dir="ltr" type="password" className={`${inputClass} mt-1`} value={v.password ?? ""} onChange={(e) => setV({ ...v, password: e.target.value })} autoComplete="new-password" />
+              <PasswordField value={v.password ?? ""} onChange={(pw) => setV({ ...v, password: pw })} minPassword={minPassword} />
             </label>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={!!v.mustChange} onChange={(e) => setV({ ...v, mustChange: e.target.checked })} />
@@ -312,15 +373,25 @@ function UserModal({
   );
 }
 
-function ResetModal({ user, onClose, onSave }: { user: UserRecord; onClose: () => void; onSave: (pw: string, must: boolean) => void | Promise<void> }) {
+function ResetModal({
+  user,
+  minPassword,
+  onClose,
+  onSave,
+}: {
+  user: UserRecord;
+  minPassword: number;
+  onClose: () => void;
+  onSave: (pw: string, must: boolean) => void | Promise<void>;
+}) {
   const [pw, setPw] = useState("");
   const [must, setMust] = useState(true);
   return (
     <Modal title={`إعادة تعيين باسورد ${user.displayName}`} onClose={onClose}>
       <div className="space-y-3">
         <label className="block text-sm">
-          الباسورد الجديد
-          <input dir="ltr" type="password" className={`${inputClass} mt-1`} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" />
+          الباسورد الجديد (لا يقل عن {minPassword} أحرف)
+          <PasswordField value={pw} onChange={setPw} minPassword={minPassword} />
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={must} onChange={(e) => setMust(e.target.checked)} />

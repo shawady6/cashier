@@ -564,7 +564,7 @@ pub async fn save_role(pool: &SqlitePool, actor: &Actor, input: &RoleInput) -> R
     }
     // لا يمنح أحد صلاحية لا يملكها هو (تصعيد صلاحيات).
     if let Some(p) = input.permissions.iter().find(|p| !actor.has(p)) {
-        let label = perms::PERMISSIONS.iter().find(|(k, _)| k == p).map(|(_, l)| *l).unwrap_or("");
+        let label = perms::PERMISSIONS.iter().find(|(k, _, _)| k == p).map(|(_, l, _)| *l).unwrap_or("");
         return Err(AppError::Validation(format!("لا يمكنك منح صلاحية لا تملكها: {label}")));
     }
     let mut tx = pool.begin().await?;

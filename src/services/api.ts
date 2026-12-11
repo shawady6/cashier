@@ -545,7 +545,7 @@ export interface UserRecord {
 export interface UserInput { id?: string | null; username: string; displayName: string; roleId: string; password?: string; mustChangePassword?: boolean }
 export interface RoleRecord { id: string; name: string; isSystem: boolean; maxDiscountBp: number; permissions: string[]; userCount: number }
 export interface RoleInput { id?: string | null; name: string; maxDiscountBp: number; permissions: string[] }
-export interface PermissionInfo { key: string; label: string }
+export interface PermissionInfo { key: string; label: string; group: string }
 export interface OverrideInput { username: string; password: string }
 export interface AuditRow {
   id: number; createdAt: string; userId: string | null; username: string; event: string; entity: string;
