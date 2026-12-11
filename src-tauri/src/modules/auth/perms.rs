@@ -154,6 +154,7 @@ pub const COMMAND_POLICY: &[(&str, Rule)] = &[
     // المشتريات
     ("list_suppliers", Rule::Perm("purchases")),
     ("save_supplier", Rule::Perm("purchases")),
+    ("supplier_statement", Rule::Perm("purchases")),
     ("list_purchases", Rule::Perm("purchases")),
     ("get_purchase", Rule::Perm("purchases")),
     ("save_purchase_draft", Rule::Perm("purchases")),

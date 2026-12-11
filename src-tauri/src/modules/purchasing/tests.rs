@@ -188,6 +188,14 @@ async fn supplier_balance_tracks_purchases_payments_and_returns() {
     assert_eq!(bal(pool.clone(), s.clone()).await, 0);
     assert_eq!(purchases::get(&pool, &id).await.unwrap().outstanding_minor, 0);
     assert!(sqlx::query("DELETE FROM purchase_payments").execute(&pool).await.is_err());
+
+    // كشف الحساب لازم يطابق نفس الحركات بنفس الرصيد المتراكم النهائي
+    let st = suppliers::statement(&pool, &s).await.unwrap();
+    assert_eq!(st.rows.len(), 4); // فاتورة + دفعة 30 + مرتجع 20 + دفعة 50
+    assert_eq!(st.rows[0].kind, "purchase");
+    assert_eq!(st.rows[0].debit_minor, 10_000);
+    assert_eq!(st.rows.last().unwrap().balance_minor, 0);
+    assert!(suppliers::statement(&pool, "غير موجود").await.is_err());
 }
 
 #[tokio::test]

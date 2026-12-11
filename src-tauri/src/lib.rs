@@ -142,6 +142,7 @@ pub fn run() {
             commands::cancel_count,
             commands::list_suppliers,
             commands::save_supplier,
+            commands::supplier_statement,
             commands::list_purchases,
             commands::get_purchase,
             commands::save_purchase_draft,

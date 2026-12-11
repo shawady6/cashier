@@ -1,3 +1,4 @@
+use serde::Serialize;
 use sqlx::SqlitePool;
 use uuid::Uuid;
 
@@ -71,4 +72,69 @@ pub async fn save(pool: &SqlitePool, input: &SupplierInput) -> Result<String, Ap
             Ok(id)
         }
     }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupplierStatementRow {
+    pub date: String,
+    /// purchase | payment | return
+    pub kind: String,
+    pub ref_no: String,
+    pub debit_minor: i64,
+    pub credit_minor: i64,
+    pub balance_minor: i64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupplierStatement {
+    pub supplier: Supplier,
+    pub rows: Vec<SupplierStatementRow>,
+}
+
+/// كشف حساب مورد: فواتير الشراء المستلمة (مدين = بيزوّد المستحق له) مقابل دفعاتنا
+/// له ومرتجوعاتنا عليه (دائن = بيقلّل المستحق له). نفس منطق customers::statement
+/// بالظبط لكن من وجهة نظر المورد.
+pub async fn statement(pool: &SqlitePool, supplier_id: &str) -> Result<SupplierStatement, AppError> {
+    let bad = |m: &str| AppError::Validation(m.to_string());
+    let supplier = list(pool).await?.into_iter().find(|s| s.id == supplier_id);
+    let Some(supplier) = supplier else { return Err(bad("المورد غير موجود")) };
+    // (التاريخ، ترتيب داخلي، النوع، المرجع، مدين، دائن)
+    let mut raw: Vec<(String, i64, String, String, i64, i64)> = Vec::new();
+    let purchases: Vec<(String, String, i64)> = sqlx::query_as(
+        "SELECT COALESCE(received_at, created_at), purchase_no, total_minor FROM purchases \
+         WHERE supplier_id = ?1 AND status = 'received'",
+    )
+    .bind(supplier_id)
+    .fetch_all(pool)
+    .await?;
+    for (d, n, total) in purchases {
+        raw.push((d, 0, "purchase".into(), n, total, 0));
+    }
+    let pays: Vec<(String, i64)> = sqlx::query_as("SELECT created_at, amount_minor FROM purchase_payments WHERE supplier_id = ?1")
+        .bind(supplier_id)
+        .fetch_all(pool)
+        .await?;
+    for (d, a) in pays {
+        raw.push((d, 1, "payment".into(), String::new(), 0, a));
+    }
+    let rets: Vec<(String, String, i64)> =
+        sqlx::query_as("SELECT created_at, return_no, total_minor FROM purchase_returns WHERE supplier_id = ?1 AND total_minor > 0")
+            .bind(supplier_id)
+            .fetch_all(pool)
+            .await?;
+    for (d, n, c) in rets {
+        raw.push((d, 2, "return".into(), n, 0, c));
+    }
+    raw.sort_by(|a, b| (&a.0, a.1, &a.3).cmp(&(&b.0, b.1, &b.3)));
+    let mut running = 0i64;
+    let rows = raw
+        .into_iter()
+        .map(|(date, _, kind, ref_no, debit, credit)| {
+            running += debit - credit;
+            SupplierStatementRow { date, kind, ref_no, debit_minor: debit, credit_minor: credit, balance_minor: running }
+        })
+        .collect();
+    Ok(SupplierStatement { supplier, rows })
 }

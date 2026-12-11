@@ -90,6 +90,11 @@ pub async fn save_supplier(state: State<'_, AppState>, input: SupplierInput) -> 
     suppliers::save(&state.db, &input).await
 }
 #[tauri::command]
+pub async fn supplier_statement(state: State<'_, AppState>, id: String) -> Result<suppliers::SupplierStatement, AppError> {
+    crate::commands::guard(&state, "supplier_statement").await?;
+    suppliers::statement(&state.db, &id).await
+}
+#[tauri::command]
 pub async fn list_purchases(state: State<'_, AppState>, filter: PurchaseFilter) -> Result<Vec<PurchaseRow>, AppError> {
     crate::commands::guard(&state, "list_purchases").await?;
     purchases::list(&state.db, &filter).await

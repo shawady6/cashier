@@ -517,6 +517,8 @@ export interface CustomerInput {
 }
 export interface StatementRow { date: string; kind: "sale" | "payment" | "return"; refNo: string; debitMinor: number; creditMinor: number; balanceMinor: number }
 export interface Statement { customer: Customer; rows: StatementRow[] }
+export interface SupplierStatementRow { date: string; kind: "purchase" | "payment" | "return"; refNo: string; debitMinor: number; creditMinor: number; balanceMinor: number }
+export interface SupplierStatement { supplier: Supplier; rows: SupplierStatementRow[] }
 
 export type BackupLocation = "local" | "external";
 export interface BackupInfo { fileName: string; kind: "manual" | "auto" | "pre-migration" | "pre-restore" | "pre-update" | "pre-reset"; location: BackupLocation; sizeBytes: number; modifiedAt: number }
@@ -657,6 +659,7 @@ export const api = {
   finalizeCount: (id: string) => invoke<number>("finalize_count", { id }),
   cancelCount: (id: string) => invoke<void>("cancel_count", { id }),
   listSuppliers: () => invoke<Supplier[]>("list_suppliers"),
+  supplierStatement: (id: string) => invoke<SupplierStatement>("supplier_statement", { id }),
   saveSupplier: (input: SupplierInput) => invoke<string>("save_supplier", { input }),
   listPurchases: (filter: { supplierId?: string; status?: string; query?: string }) => invoke<PurchaseRow[]>("list_purchases", { filter }),
   getPurchase: (id: string) => invoke<PurchaseDetail>("get_purchase", { id }),

@@ -1,12 +1,12 @@
-import { FileText, Pencil, Plus, Wallet } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { FileText, Pencil, Plus, Printer, Wallet } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
 import PageHeader from "../../components/PageHeader";
 import IconBtn, { IconBtnRow } from "../../components/IconBtn";
 import { btnGhost, btnPrimary, cardClass, inputClass, selectOnFocus } from "../../components/ui";
 import { formatDateTime, formatMoney, minorToInput } from "../../lib/format";
-import { api, LEDGER_PAYMENT_METHODS, type Customer, type CustomerInput, type LedgerPaymentMethod, type Statement } from "../../services/api";
+import { api, LEDGER_PAYMENT_METHODS, ledgerMethodLabel, type Customer, type CustomerInput, type LedgerPaymentMethod, type Statement } from "../../services/api";
 
 const empty: CustomerInput = { nameAr: "", phone: "", address: "", notes: "", creditLimit: "", isActive: true };
 const kindLabel = { sale: "فاتورة آجل", payment: "سداد", return: "مرتجع" } as const;
@@ -17,12 +17,24 @@ export default function CustomersPage() {
   const [pay, setPay] = useState<Customer | null>(null);
   const [payAmount, setPayAmount] = useState("");
   const [payMethod, setPayMethod] = useState<LedgerPaymentMethod>("cash");
+  const [receipt, setReceipt] = useState<{ customer: Customer; amount: string; method: LedgerPaymentMethod; at: string } | null>(null);
   const [stmt, setStmt] = useState<Statement | null>(null);
+  const [q, setQ] = useState("");
+  const [debtorsOnly, setDebtorsOnly] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
 
   const load = useCallback(() => { api.listCustomers().then(setRows).catch((e) => setError(String(e))); }, []);
   useEffect(load, [load]);
+
+  const filtered = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return rows.filter((c) => {
+      if (debtorsOnly && c.balanceMinor <= 0) return false;
+      if (!needle) return true;
+      return c.nameAr.toLowerCase().includes(needle) || c.phone.toLowerCase().includes(needle);
+    });
+  }, [rows, q, debtorsOnly]);
 
   async function run(fn: () => Promise<unknown>, after?: () => void, ok?: string) {
     try {
@@ -45,6 +57,10 @@ export default function CustomersPage() {
       {msg && <Alert kind="ok">{msg}</Alert>}
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <button className={btnPrimary} onClick={() => { setError(null); setEdit(empty); }}><Plus size={16} /> عميل جديد</button>
+        <input className={`${inputClass} w-56`} placeholder="بحث بالاسم أو الهاتف..." value={q} onChange={(e) => setQ(e.target.value)} />
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={debtorsOnly} onChange={(e) => setDebtorsOnly(e.target.checked)} /> المدينون فقط
+        </label>
         <span className="ms-auto text-sm text-slate-500">إجمالي المستحق على العملاء: <b>{formatMoney(totalDue)}</b></span>
       </div>
       <div className={`${cardClass} overflow-x-auto`}>
@@ -53,8 +69,8 @@ export default function CustomersPage() {
             <tr><th className="p-3 text-start">الاسم</th><th className="p-3 text-start">الهاتف</th><th className="p-3 text-start">الحد الائتماني</th><th className="p-3 text-start">المستحق</th><th /></tr>
           </thead>
           <tbody>
-            {rows.length === 0 && <tr><td colSpan={5} className="p-6 text-center text-slate-400">لا يوجد عملاء بعد.</td></tr>}
-            {rows.map((c) => (
+            {filtered.length === 0 && <tr><td colSpan={5} className="p-6 text-center text-slate-400">لا يوجد عملاء مطابقون.</td></tr>}
+            {filtered.map((c) => (
               <tr key={c.id} className="border-t border-slate-100 dark:border-slate-700">
                 <td className="p-3">{c.nameAr}{c.isActive ? "" : " (موقوف)"}</td>
                 <td className="p-3 text-end" dir="ltr">{c.phone}</td>
@@ -92,7 +108,18 @@ export default function CustomersPage() {
 
       {pay && (
         <Modal title={`سداد من ${pay.nameAr}`} onClose={() => setPay(null)}>
-          <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void run(() => api.addCustomerPayment({ customerId: pay.id, method: payMethod, amount: payAmount }), () => setPay(null), "تم تسجيل السداد"); }}>
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const c = pay;
+              void run(
+                () => api.addCustomerPayment({ customerId: c.id, method: payMethod, amount: payAmount }),
+                () => { setPay(null); setReceipt({ customer: c, amount: payAmount, method: payMethod, at: new Date().toISOString() }); },
+                "تم تسجيل السداد",
+              );
+            }}
+          >
             {error && <Alert kind="error">{error}</Alert>}
             <p className="text-sm text-slate-500">المستحق: {formatMoney(pay.balanceMinor)}</p>
             <div className="flex gap-2">
@@ -107,22 +134,59 @@ export default function CustomersPage() {
       )}
 
       {stmt && (
-        <Modal title={`كشف حساب ${stmt.customer.nameAr}`} onClose={() => setStmt(null)} wide>
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40"><tr><th className="p-2 text-start">التاريخ</th><th className="p-2 text-start">البيان</th><th className="p-2 text-start">مدين</th><th className="p-2 text-start">دائن</th><th className="p-2 text-start">الرصيد</th></tr></thead>
-            <tbody>
-              {stmt.rows.length === 0 && <tr><td colSpan={5} className="p-4 text-center text-slate-400">لا توجد حركات.</td></tr>}
-              {stmt.rows.map((r, i) => (
-                <tr key={i} className="border-t border-slate-100 dark:border-slate-700">
-                  <td className="p-2 text-end" dir="ltr">{formatDateTime(r.date)}</td>
-                  <td className="p-2">{kindLabel[r.kind]} <span dir="ltr" className="text-slate-400">{r.refNo}</span></td>
-                  <td className="p-2">{r.debitMinor ? formatMoney(r.debitMinor) : ""}</td>
-                  <td className="p-2">{r.creditMinor ? formatMoney(r.creditMinor) : ""}</td>
-                  <td className="p-2 font-semibold">{formatMoney(r.balanceMinor)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <Modal
+          title={`كشف حساب ${stmt.customer.nameAr}`}
+          onClose={() => setStmt(null)}
+          wide
+          footer={
+            <div className="flex justify-end gap-2">
+              <button type="button" className={btnGhost} onClick={() => setStmt(null)}>إغلاق</button>
+              <button type="button" className={btnPrimary} onClick={() => window.print()}><Printer size={16} /> طباعة</button>
+            </div>
+          }
+        >
+          <div className="doc-print">
+            <div className="mb-3 hidden print:block">
+              <h3 className="text-lg font-bold">كشف حساب {stmt.customer.nameAr}</h3>
+              <p className="text-sm text-slate-500" dir="ltr">{formatDateTime(new Date().toISOString())}</p>
+            </div>
+            <table className="w-full text-sm">
+              <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40"><tr><th className="p-2 text-start">التاريخ</th><th className="p-2 text-start">البيان</th><th className="p-2 text-start">مدين</th><th className="p-2 text-start">دائن</th><th className="p-2 text-start">الرصيد</th></tr></thead>
+              <tbody>
+                {stmt.rows.length === 0 && <tr><td colSpan={5} className="p-4 text-center text-slate-400">لا توجد حركات.</td></tr>}
+                {stmt.rows.map((r, i) => (
+                  <tr key={i} className="border-t border-slate-100 dark:border-slate-700">
+                    <td className="p-2 text-end" dir="ltr">{formatDateTime(r.date)}</td>
+                    <td className="p-2">{kindLabel[r.kind]} <span dir="ltr" className="text-slate-400">{r.refNo}</span></td>
+                    <td className="p-2">{r.debitMinor ? formatMoney(r.debitMinor) : ""}</td>
+                    <td className="p-2">{r.creditMinor ? formatMoney(r.creditMinor) : ""}</td>
+                    <td className="p-2 font-semibold">{formatMoney(r.balanceMinor)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Modal>
+      )}
+
+      {receipt && (
+        <Modal
+          title="تم تسجيل السداد"
+          onClose={() => setReceipt(null)}
+          footer={
+            <div className="flex justify-end gap-2">
+              <button type="button" className={btnGhost} onClick={() => setReceipt(null)}>إغلاق</button>
+              <button type="button" className={btnPrimary} onClick={() => window.print()}><Printer size={16} /> طباعة إيصال</button>
+            </div>
+          }
+        >
+          <div className="doc-print space-y-2 text-sm">
+            <h3 className="text-lg font-bold">إيصال سداد</h3>
+            <p><b>العميل:</b> {receipt.customer.nameAr}</p>
+            <p><b>المبلغ:</b> <span dir="ltr">{receipt.amount}</span> ج.م</p>
+            <p><b>طريقة الدفع:</b> {ledgerMethodLabel(receipt.method)}</p>
+            <p dir="ltr"><b>التاريخ:</b> {formatDateTime(receipt.at)}</p>
+          </div>
         </Modal>
       )}
     </div>
