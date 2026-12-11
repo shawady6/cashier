@@ -13,6 +13,19 @@ pub mod sessions;
 #[cfg(test)]
 mod tests;
 
+/// طرق الدفع المسموحة لحركات العملاء/الموردين/المصروفات. "cash" فقط هي اللي بتدخل
+/// في تسوية الكاش الفعلي (sessions.rs)، فأي طريقة تانية (كارت/تحويل/محفظة) بتتسجل
+/// في سجل الحركات لكن متتحسبش ضمن الكاش المتوقع في الدرج — الفرق محسوب حسب الطريقة
+/// مش حسب اسمها، فإضافة طرق هنا آمنة ومتأثرش على تسوية الوردية.
+pub const PAYMENT_METHODS: &[&str] = &["cash", "card", "transfer", "wallet"];
+
+pub fn validate_payment_method(method: &str) -> Result<(), AppError> {
+    if !PAYMENT_METHODS.contains(&method) {
+        return Err(AppError::Validation("طريقة الدفع غير صالحة".into()));
+    }
+    Ok(())
+}
+
 pub async fn open_session_id(conn: &mut SqliteConnection) -> Result<Option<String>, AppError> {
     Ok(sqlx::query_scalar("SELECT id FROM cash_sessions WHERE status = 'open'").fetch_optional(&mut *conn).await?)
 }

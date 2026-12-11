@@ -329,9 +329,7 @@ pub async fn get(pool: &SqlitePool, id: &str) -> Result<PurchaseDetail, AppError
 
 /// دفعة لمورد على فاتورة مستلمة. لا تتجاوز المتبقي. النقد/الكارت يُسجَّل في حركة النقدية (سالب).
 pub async fn add_payment(pool: &SqlitePool, input: &SupplierPaymentInput) -> Result<String, AppError> {
-    if !["cash", "card"].contains(&input.method.as_str()) {
-        return bad("طريقة دفع غير مدعومة");
-    }
+    crate::modules::finance::validate_payment_method(&input.method)?;
     let amount = parse_minor(&input.amount)?;
     if amount <= 0 {
         return bad("مبلغ الدفعة يجب أن يكون أكبر من صفر");

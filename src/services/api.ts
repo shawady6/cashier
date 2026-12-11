@@ -315,6 +315,18 @@ export interface PaymentInput {
   reference?: string;
 }
 
+/** طرق الدفع المسموحة لسداد الموردين/العملاء والمصروفات (غير مدفوعات فاتورة البيع في نقطة البيع). */
+export type LedgerPaymentMethod = "cash" | "card" | "transfer" | "wallet";
+export const LEDGER_PAYMENT_METHODS: { value: LedgerPaymentMethod; label: string }[] = [
+  { value: "cash", label: "نقدي" },
+  { value: "card", label: "كارت" },
+  { value: "transfer", label: "تحويل بنكي" },
+  { value: "wallet", label: "محفظة إلكترونية" },
+];
+export function ledgerMethodLabel(m: string): string {
+  return LEDGER_PAYMENT_METHODS.find((x) => x.value === m)?.label ?? m;
+}
+
 export interface CartInput {
   items: CartItemInput[];
   invoiceDiscount: DiscountInput | null;
@@ -651,7 +663,7 @@ export const api = {
   savePurchaseDraft: (input: PurchaseInput) => invoke<string>("save_purchase_draft", { input }),
   receivePurchase: (id: string) => invoke<void>("receive_purchase", { id }),
   cancelPurchaseDraft: (id: string) => invoke<void>("cancel_purchase_draft", { id }),
-  addSupplierPayment: (input: { purchaseId: string; method: "cash" | "card"; amount: string; note?: string }) =>
+  addSupplierPayment: (input: { purchaseId: string; method: LedgerPaymentMethod; amount: string; note?: string }) =>
     invoke<string>("add_supplier_payment", { input }),
   createPurchaseReturn: (input: { purchaseId: string; items: { purchaseItemId: string; qty: string }[]; note?: string }) =>
     invoke<{ returnNo: string; credit: number }>("create_purchase_return", { input }),
@@ -662,13 +674,13 @@ export const api = {
   addCashEntry: (input: { direction: "in" | "out"; amount: string; reason: string }) => invoke<string>("add_cash_entry", { input }),
   listExpenseCategories: () => invoke<ExpenseCategory[]>("list_expense_categories"),
   saveExpenseCategory: (input: { id?: string; nameAr: string; isActive: boolean }) => invoke<string>("save_expense_category", { input }),
-  createExpense: (input: { categoryId: string; amount: string; method: "cash" | "card"; description: string }) =>
+  createExpense: (input: { categoryId: string; amount: string; method: LedgerPaymentMethod; description: string }) =>
     invoke<string>("create_expense", { input }),
   voidExpense: (id: string, reason: string) => invoke<void>("void_expense", { id, reason }),
   listExpenses: (filter: { categoryId?: string; dateFrom?: string; dateTo?: string }) => invoke<ExpenseReport>("list_expenses", { filter }),
   listCustomers: () => invoke<Customer[]>("list_customers"),
   saveCustomer: (input: CustomerInput) => invoke<string>("save_customer", { input }),
-  addCustomerPayment: (input: { customerId: string; method: "cash" | "card"; amount: string; note?: string }) =>
+  addCustomerPayment: (input: { customerId: string; method: LedgerPaymentMethod; amount: string; note?: string }) =>
     invoke<string>("add_customer_payment", { input }),
   customerStatement: (id: string) => invoke<Statement>("customer_statement", { id }),
 };

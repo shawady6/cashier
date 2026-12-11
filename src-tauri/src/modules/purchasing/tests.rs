@@ -201,6 +201,10 @@ async fn payment_on_draft_or_bad_method_is_rejected() {
     purchases::receive_purchase(&pool, &id).await.unwrap();
     assert!(purchases::add_payment(&pool, &pay("crypto")).await.is_err());
     assert_eq!(count(&pool, "SELECT COUNT(*) FROM purchase_payments").await, 0);
+    // تحويل بنكي ومحفظة إلكترونية طرق مقبولة لسداد الموردين
+    purchases::add_payment(&pool, &pay("transfer")).await.unwrap();
+    purchases::add_payment(&pool, &pay("wallet")).await.unwrap();
+    assert_eq!(count(&pool, "SELECT COUNT(*) FROM purchase_payments").await, 2);
 }
 
 #[tokio::test]

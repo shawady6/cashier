@@ -6,7 +6,7 @@ import PageHeader from "../../components/PageHeader";
 import IconBtn, { IconBtnRow } from "../../components/IconBtn";
 import { btnGhost, btnPrimary, cardClass, inputClass, selectOnFocus } from "../../components/ui";
 import { formatDateTime, formatMoney, minorToInput } from "../../lib/format";
-import { api, type Customer, type CustomerInput, type Statement } from "../../services/api";
+import { api, LEDGER_PAYMENT_METHODS, type Customer, type CustomerInput, type LedgerPaymentMethod, type Statement } from "../../services/api";
 
 const empty: CustomerInput = { nameAr: "", phone: "", address: "", notes: "", creditLimit: "", isActive: true };
 const kindLabel = { sale: "فاتورة آجل", payment: "سداد", return: "مرتجع" } as const;
@@ -16,7 +16,7 @@ export default function CustomersPage() {
   const [edit, setEdit] = useState<CustomerInput | null>(null);
   const [pay, setPay] = useState<Customer | null>(null);
   const [payAmount, setPayAmount] = useState("");
-  const [payMethod, setPayMethod] = useState<"cash" | "card">("cash");
+  const [payMethod, setPayMethod] = useState<LedgerPaymentMethod>("cash");
   const [stmt, setStmt] = useState<Statement | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -97,7 +97,9 @@ export default function CustomersPage() {
             <p className="text-sm text-slate-500">المستحق: {formatMoney(pay.balanceMinor)}</p>
             <div className="flex gap-2">
               <input className={inputClass} dir="ltr" inputMode="decimal" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} onFocus={selectOnFocus} autoFocus />
-              <select className={`${inputClass} w-28`} value={payMethod} onChange={(e) => setPayMethod(e.target.value as "cash" | "card")}><option value="cash">نقدي</option><option value="card">كارت</option></select>
+              <select className={`${inputClass} w-32`} value={payMethod} onChange={(e) => setPayMethod(e.target.value as LedgerPaymentMethod)}>
+                {LEDGER_PAYMENT_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+              </select>
             </div>
             <div className="flex justify-end gap-2"><button type="button" className={btnGhost} onClick={() => setPay(null)}>إلغاء</button><button className={btnPrimary} disabled={!payAmount.trim()}>تسجيل</button></div>
           </form>

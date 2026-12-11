@@ -4,13 +4,13 @@ import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
 import { btnGhost, btnPrimary, cardClass, inputClass, selectOnFocus } from "../../components/ui";
 import { formatDateTime, formatMoney } from "../../lib/format";
-import { api, type ExpenseCategory, type ExpenseReport } from "../../services/api";
+import { api, LEDGER_PAYMENT_METHODS, ledgerMethodLabel, type ExpenseCategory, type ExpenseReport, type LedgerPaymentMethod } from "../../services/api";
 
 export default function ExpensesTab() {
   const [cats, setCats] = useState<ExpenseCategory[]>([]);
   const [report, setReport] = useState<ExpenseReport | null>(null);
   const [filter, setFilter] = useState({ categoryId: "", dateFrom: "", dateTo: "" });
-  const [form, setForm] = useState<{ categoryId: string; amount: string; method: "cash" | "card"; description: string } | null>(null);
+  const [form, setForm] = useState<{ categoryId: string; amount: string; method: LedgerPaymentMethod; description: string } | null>(null);
   const [voiding, setVoiding] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [newCat, setNewCat] = useState("");
@@ -60,7 +60,7 @@ export default function ExpensesTab() {
                 <td className="p-3 text-end" dir="ltr">{formatDateTime(r.createdAt)}</td>
                 <td className="p-3">{r.categoryName}</td>
                 <td className="p-3">{r.description}{r.voidReason ? ` (ملغي: ${r.voidReason})` : ""}</td>
-                <td className="p-3">{r.method === "cash" ? "نقدي" : "كارت"}</td>
+                <td className="p-3">{ledgerMethodLabel(r.method)}</td>
                 <td className="p-3">{formatMoney(r.amountMinor)}</td>
                 <td className="p-3 text-end">{!r.voidedAt && <button className={btnGhost} onClick={() => { setError(null); setReason(""); setVoiding(r.id); }}>إلغاء</button>}</td>
               </tr>
@@ -82,7 +82,9 @@ export default function ExpensesTab() {
             </label>
             <div className="flex gap-2">
               <input className={inputClass} dir="ltr" inputMode="decimal" placeholder="المبلغ (ج.م)" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} onFocus={selectOnFocus} autoFocus />
-              <select className={`${inputClass} w-28`} value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value as "cash" | "card" })}><option value="cash">نقدي</option><option value="card">كارت</option></select>
+              <select className={`${inputClass} w-32`} value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value as LedgerPaymentMethod })}>
+                {LEDGER_PAYMENT_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+              </select>
             </div>
             <input className={inputClass} placeholder="البيان" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
             <div className="flex justify-end gap-2"><button type="button" className={btnGhost} onClick={() => setForm(null)}>إلغاء</button><button className={btnPrimary} disabled={!form.amount.trim()}>حفظ</button></div>

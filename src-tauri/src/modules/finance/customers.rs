@@ -149,7 +149,7 @@ pub async fn check_credit(conn: &mut SqliteConnection, customer_id: &str, amount
 #[serde(rename_all = "camelCase")]
 pub struct CustomerPaymentInput {
     pub customer_id: String,
-    /// "cash" أو "card"
+    /// "cash" أو "card" أو "transfer" أو "wallet" — انظر finance::PAYMENT_METHODS
     pub method: String,
     pub amount: String,
     #[serde(default)]
@@ -161,9 +161,7 @@ pub async fn take_payment(pool: &SqlitePool, input: &CustomerPaymentInput) -> Re
     if amount <= 0 {
         return bad("المبلغ يجب أن يكون أكبر من صفر");
     }
-    if !["cash", "card"].contains(&input.method.as_str()) {
-        return bad("طريقة الدفع غير مدعومة");
-    }
+    super::validate_payment_method(&input.method)?;
     let mut tx = pool.begin().await?;
     let due = balance(&mut tx, &input.customer_id).await?;
     if amount > due {

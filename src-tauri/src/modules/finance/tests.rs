@@ -167,6 +167,26 @@ async fn return_fully_absorbed_by_debt_refunds_no_cash() {
 }
 
 #[tokio::test]
+async fn transfer_and_wallet_payments_are_accepted_but_excluded_from_cash_total() {
+    let (pool, p) = setup().await;
+    let c = customer(&pool, "سارة", "").await;
+    sales::checkout(&pool, &cart(&p, "4", "", Some(&c))).await.unwrap(); // 60 آجل بالكامل
+    sessions::open(&pool, "100", "").await.unwrap();
+    // طرق دفع غير نقدية لازم تتقبل وميفترضش إنها كاش فعلي في تسوية الوردية
+    customers::take_payment(&pool, &CustomerPaymentInput { customer_id: c.clone(), method: "transfer".into(), amount: "20".into(), note: String::new() }).await.unwrap();
+    expenses::create(&pool, &ExpenseInput { category_id: "e1a00000-0000-4000-8000-000000000001".into(), amount: "5".into(), method: "wallet".into(), description: String::new() }).await.unwrap();
+    // طريقة غير معروفة لازم تترفض
+    assert!(customers::take_payment(&pool, &CustomerPaymentInput { customer_id: c.clone(), method: "bitcoin".into(), amount: "1".into(), note: String::new() }).await.is_err());
+    assert!(expenses::create(&pool, &ExpenseInput { category_id: "e1a00000-0000-4000-8000-000000000001".into(), amount: "1".into(), method: "bitcoin".into(), description: String::new() }).await.is_err());
+    // الرصيد الفعلي للعميل والمصروف لازم يتأثر عادي
+    assert_eq!(customers::list(&pool).await.unwrap()[0].balance_minor, 4000);
+    // لكن النقدية المتوقعة في الدرج لازم تفضل زي ما هي (مفيش تحويل/محفظة فعلي في الدرج)
+    let cur = sessions::current(&pool).await.unwrap().unwrap();
+    assert_eq!(cur.expected_cash_minor, 10_000);
+    assert_eq!(cur.card_total_minor, 0);
+}
+
+#[tokio::test]
 async fn cash_in_requires_open_session_and_reason() {
     let (pool, _) = setup().await;
     let e = |r: &str| CashEntryInput { direction: "in".into(), amount: "10".into(), reason: r.into() };

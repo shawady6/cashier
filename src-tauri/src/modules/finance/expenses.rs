@@ -84,7 +84,7 @@ pub async fn save_category(pool: &SqlitePool, input: &ExpenseCategoryInput) -> R
 pub struct ExpenseInput {
     pub category_id: String,
     pub amount: String,
-    /// "cash" أو "card"
+    /// "cash" أو "card" أو "transfer" أو "wallet" — انظر finance::PAYMENT_METHODS
     pub method: String,
     #[serde(default)]
     pub description: String,
@@ -95,9 +95,7 @@ pub async fn create(pool: &SqlitePool, input: &ExpenseInput) -> Result<String, A
     if amount <= 0 {
         return bad("المبلغ يجب أن يكون أكبر من صفر");
     }
-    if !["cash", "card"].contains(&input.method.as_str()) {
-        return bad("طريقة الدفع غير مدعومة");
-    }
+    super::validate_payment_method(&input.method)?;
     if input.description.chars().count() > 250 {
         return bad("الوصف أطول من 250 حرفًا");
     }

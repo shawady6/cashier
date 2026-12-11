@@ -3,7 +3,7 @@ import Alert from "../../components/Alert";
 import Modal from "../../components/Modal";
 import { btnGhost, btnPrimary, inputClass, selectOnFocus } from "../../components/ui";
 import { formatDateTime, formatMoney, formatQty } from "../../lib/format";
-import { api, type PurchaseDetail } from "../../services/api";
+import { api, LEDGER_PAYMENT_METHODS, ledgerMethodLabel, type LedgerPaymentMethod, type PurchaseDetail } from "../../services/api";
 import { statusLabel } from "./index";
 
 export default function PurchaseView({ id, onClose, startConfirm = false }: { id: string; onClose: () => void; startConfirm?: boolean }) {
@@ -11,7 +11,7 @@ export default function PurchaseView({ id, onClose, startConfirm = false }: { id
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [payAmount, setPayAmount] = useState("");
-  const [payMethod, setPayMethod] = useState<"cash" | "card">("cash");
+  const [payMethod, setPayMethod] = useState<LedgerPaymentMethod>("cash");
   const [retQty, setRetQty] = useState<Record<string, string>>({});
   const [showReturn, setShowReturn] = useState(false);
   const [confirming, setConfirming] = useState(startConfirm);
@@ -82,7 +82,7 @@ export default function PurchaseView({ id, onClose, startConfirm = false }: { id
 
         {d.payments.length > 0 && (
           <div className="text-sm"><h4 className="mb-1 font-semibold">الدفعات</h4>
-            {d.payments.map((p) => <div key={p.id}>{p.method === "cash" ? "نقدي" : "بطاقة"} — {formatMoney(p.amountMinor)} <span className="text-slate-400" dir="ltr">{formatDateTime(p.createdAt)}</span></div>)}
+            {d.payments.map((p) => <div key={p.id}>{ledgerMethodLabel(p.method)} — {formatMoney(p.amountMinor)} <span className="text-slate-400" dir="ltr">{formatDateTime(p.createdAt)}</span></div>)}
           </div>
         )}
         {d.returns.length > 0 && (
@@ -98,8 +98,8 @@ export default function PurchaseView({ id, onClose, startConfirm = false }: { id
                 <label className="text-sm">دفعة للمورد
                   <input className={`${inputClass} mt-1 w-32`} dir="ltr" inputMode="decimal" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} onFocus={selectOnFocus} />
                 </label>
-                <select className={`${inputClass} w-28`} value={payMethod} onChange={(e) => setPayMethod(e.target.value as "cash" | "card")}>
-                  <option value="cash">نقدي</option><option value="card">بطاقة</option>
+                <select className={`${inputClass} w-32`} value={payMethod} onChange={(e) => setPayMethod(e.target.value as LedgerPaymentMethod)}>
+                  {LEDGER_PAYMENT_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
                 </select>
                 <button className={btnPrimary} disabled={!payAmount.trim()} onClick={() => run(async () => { await api.addSupplierPayment({ purchaseId: d.header.id, method: payMethod, amount: payAmount }); setPayAmount(""); }, "تم تسجيل الدفعة")}>تسجيل</button>
               </div>

@@ -151,7 +151,7 @@ pub struct PurchaseDetail {
 #[serde(rename_all = "camelCase")]
 pub struct SupplierPaymentInput {
     pub purchase_id: String,
-    /// "cash" أو "card"
+    /// "cash" أو "card" أو "transfer" أو "wallet" — انظر finance::PAYMENT_METHODS
     pub method: String,
     pub amount: String,
     #[serde(default)]
