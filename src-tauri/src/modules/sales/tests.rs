@@ -441,6 +441,26 @@ async fn suspend_and_resume_roundtrip_once() {
 }
 
 #[tokio::test]
+async fn sale_detail_includes_the_cashier_who_recorded_it() {
+    let pool = memory_pool().await;
+    let p = product(&pool, "أ", "10", "15").await;
+    stock(&pool, &p, "5", "10").await;
+    sqlx::query(
+        "INSERT INTO users (id, username, display_name, role_id, password_hash) VALUES ('u-cashier-1','cashier1','محمد الكاشير','role-cashier','x')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let r = checkout_as(&pool, &cart(vec![item(&p, "1")], vec![pay("cash", "15")]), Some("u-cashier-1")).await.unwrap();
+    let d = history::get(&pool, &r.sale_id).await.unwrap();
+    assert_eq!(d.cashier_name.as_deref(), Some("محمد الكاشير"));
+
+    // بيع من غير كاشير مسجَّل (قديم أو مسار اختبار) لازم ما يفشلش، وتظهر "بدون" بدل خطأ
+    let r2 = checkout(&pool, &cart(vec![item(&p, "1")], vec![pay("cash", "15")])).await.unwrap();
+    assert_eq!(history::get(&pool, &r2.sale_id).await.unwrap().cashier_name, None);
+}
+
+#[tokio::test]
 async fn stock_adjustment_helper_roundtrip_via_inventory_module() {
     let pool = memory_pool().await;
     let p = product(&pool, "أ", "10", "15").await;

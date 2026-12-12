@@ -5,6 +5,7 @@ export interface ReceiptSettings {
   storeName: string;
   address: string;
   phone: string;
+  taxNumber: string;
   footer: string;
   paperWidth: "58" | "80";
 }
@@ -14,6 +15,7 @@ export function receiptSettings(s: Record<string, string>): ReceiptSettings {
     storeName: s.store_name ?? "",
     address: s.store_address ?? "",
     phone: s.store_phone ?? "",
+    taxNumber: s.store_tax_number ?? "",
     footer: s.receipt_footer ?? "",
     paperWidth: s.receipt_paper_width === "58" ? "58" : "80",
   };
@@ -37,10 +39,12 @@ export default function Receipt({ sale, settings }: { sale: SaleDetail; settings
           <div className="text-base font-bold">{settings.storeName || "المتجر"}</div>
           {settings.address && <div>{settings.address}</div>}
           {settings.phone && <div dir="ltr">{settings.phone}</div>}
+          {settings.taxNumber && <div>الرقم الضريبي: <span dir="ltr">{settings.taxNumber}</span></div>}
         </div>
         <hr className="my-1 border-dashed border-black" />
         <div className="flex justify-between"><span>فاتورة</span><span dir="ltr">{sale.invoiceNo}</span></div>
         <div className="flex justify-between"><span>التاريخ</span><span>{date}</span></div>
+        {sale.cashierName && <div className="flex justify-between"><span>الكاشير</span><span>{sale.cashierName}</span></div>}
         <hr className="my-1 border-dashed border-black" />
         {sale.items.map((i) => (
           <div key={i.id} className="mb-1">

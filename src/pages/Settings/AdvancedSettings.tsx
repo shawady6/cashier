@@ -13,18 +13,18 @@ import { useSettingsStore } from "../../store/settingsStore";
 type Msg = { ok: boolean; text: string } | null;
 
 function useSave() {
-  const update = useSettingsStore((s) => s.update);
+  const updateMany = useSettingsStore((s) => s.updateMany);
   const [msg, setMsg] = useState<Msg>(null);
   const save = useCallback(
     async (entries: [string, string][], okText?: string) => {
       try {
-        for (const [k, v] of entries) await update(k, v);
+        await updateMany(entries);
         setMsg(okText ? { ok: true, text: okText } : null);
       } catch (e) {
         setMsg({ ok: false, text: String(e) });
       }
     },
-    [update],
+    [updateMany],
   );
   return { msg, setMsg, save };
 }

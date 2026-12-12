@@ -13,6 +13,8 @@ interface SettingsState {
   /** قبل تسجيل الدخول فقط: الوضع الداكن/الفاتح لرسم شاشة الدخول بالمظهر الصحيح. */
   loadPublic: () => Promise<void>;
   update: (key: string, value: string) => Promise<void>;
+  /** حفظ عدة إعدادات دفعة واحدة (نداء واحد لـ Tauri، إما كلها تتحفظ أو ولا واحدة). */
+  updateMany: (entries: [string, string][]) => Promise<void>;
 }
 
 export const useSettingsStore = create<SettingsState>((set, get) => ({
@@ -40,5 +42,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     await api.setSetting(key, value);
     if (key === "theme") applyTheme(value);
     set({ settings: { ...get().settings, [key]: value } });
+  },
+  updateMany: async (entries) => {
+    await api.setSettings(entries);
+    const theme = entries.find(([k]) => k === "theme")?.[1];
+    if (theme) applyTheme(theme);
+    set({ settings: { ...get().settings, ...Object.fromEntries(entries) } });
   },
 }));

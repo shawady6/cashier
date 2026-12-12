@@ -136,6 +136,40 @@ pub async fn set_setting(
     Ok(())
 }
 
+/// حفظ عدة إعدادات دفعة واحدة (زي بيانات المتجر الثلاثة أو أكتر) بدل استدعاء منفصل
+/// لكل مفتاح — إما الكل يتحفظ أو ولا حاجة، وده بيقلل عدد نداءات Tauri كمان.
+#[tauri::command]
+pub async fn set_settings(state: State<'_, AppState>, entries: Vec<(String, String)>) -> Result<(), AppError> {
+    let actor = guard_actor(&state, "set_settings").await?;
+    if entries.is_empty() {
+        return Ok(());
+    }
+    for (key, _) in &entries {
+        let needed = crate::modules::auth::perms::setting_permission(key);
+        if !actor.has(needed) {
+            return Err(AppError::Validation(crate::modules::auth::session::DENIED_MSG.into()));
+        }
+        if actor.via_pin && crate::modules::auth::perms::PIN_FORBIDDEN.contains(&needed) {
+            return Err(AppError::Validation("هذه العملية تحتاج الدخول بالباسورد وليس الـ PIN".into()));
+        }
+    }
+    let old = settings::get_all(&state.db).await?;
+    settings::set_many(&state.db, &entries).await?;
+    for (key, value) in &entries {
+        if key == "sec_idle_minutes" {
+            crate::modules::auth::apply_idle_setting(&state.db, &state.auth).await;
+        }
+        let old_v = old.get(key).cloned().unwrap_or_default();
+        let secret_free = if key.starts_with("backup_external_dir") || key.starts_with("printer_name") { value.clone() } else { format!("{old_v} → {value}") };
+        crate::modules::auth::audit::log(
+            &state.db,
+            &crate::modules::auth::audit::Entry { user_id: Some(&actor.user_id), username: &actor.username, event: "setting_changed", entity: "setting", entity_id: key, detail: &secret_free, ..Default::default() },
+        )
+        .await;
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn list_business_profiles(
     state: State<'_, AppState>,

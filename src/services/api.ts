@@ -417,6 +417,7 @@ export interface SaleDetail {
   changeMinor: number;
   note: string;
   customerName: string | null;
+  cashierName: string | null;
   dueMinor: number;
   items: SaleItemDetail[];
   payments: { method: string; amountMinor: number; reference: string }[];
@@ -563,6 +564,7 @@ export const api = {
   /** نسخة مصغّرة (الوضع الداكن/الفاتح فقط) متاحة قبل تسجيل الدخول، لرسم شاشة الدخول بالمظهر الصحيح. */
   getPublicSettings: () => invoke<Record<string, string>>("get_public_settings"),
   setSetting: (key: string, value: string) => invoke<void>("set_setting", { key, value }),
+  setSettings: (entries: [string, string][]) => invoke<void>("set_settings", { entries }),
   getMyPrefs: () => invoke<Record<string, string>>("get_my_prefs"),
   setMyPref: (key: string, value: string) => invoke<void>("set_my_pref", { key, value }),
   listBackups: () => invoke<BackupInfo[]>("list_backups"),

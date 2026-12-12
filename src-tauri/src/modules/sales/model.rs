@@ -216,6 +216,8 @@ pub struct SaleDetail {
     pub change_minor: i64,
     pub note: String,
     pub customer_name: Option<String>,
+    /// اسم الكاشير اللي سجّل الفاتورة (NULL لو المستخدم اتحذف لاحقًا)
+    pub cashier_name: Option<String>,
     /// المتبقي على العميل (آجل) لحظة البيع
     pub due_minor: i64,
     pub items: Vec<SaleItemDetail>,

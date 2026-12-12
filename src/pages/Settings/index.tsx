@@ -19,11 +19,11 @@ const inputClass =
 
 export default function SettingsPage() {
   const settings = useSettingsStore((s) => s.settings);
-  const update = useSettingsStore((s) => s.update);
+  const updateMany = useSettingsStore((s) => s.updateMany);
   const can = useAuthStore((s) => s.can);
   const session = useAuthStore((s) => s.session);
   const [profiles, setProfiles] = useState<BusinessProfile[]>([]);
-  const [form, setForm] = useState({ store_name: "", store_address: "", store_phone: "" });
+  const [form, setForm] = useState({ store_name: "", store_address: "", store_phone: "", store_tax_number: "" });
   const [openId, setOpenId] = useState<string | null>(() => {
     try {
       return sessionStorage.getItem("settings.open");
@@ -55,12 +55,16 @@ export default function SettingsPage() {
       store_name: settings.store_name ?? "",
       store_address: settings.store_address ?? "",
       store_phone: settings.store_phone ?? "",
+      store_tax_number: settings.store_tax_number ?? "",
     });
-  }, [settings.store_name, settings.store_address, settings.store_phone]);
+  }, [settings.store_name, settings.store_address, settings.store_phone, settings.store_tax_number]);
 
+  // حفظ كل إعداد لوحده كان بيعمل نداء Tauri منفصل لكل مفتاح، فلو واحد فيهم فشل (مثلًا
+  // طول نص غير مسموح) كان ممكن يتحفظ البعض ويفضل الباقي قديم من غير ما تتضح الصورة.
+  // دلوقتي كل مجموعة بتتحفظ دفعة واحدة (الكل أو ولا حاجة) عبر updateMany.
   async function save(entries: [string, string][], okText: string) {
     try {
-      for (const [key, value] of entries) await update(key, value);
+      await updateMany(entries);
       setMsg({ ok: true, text: okText });
     } catch (e) {
       setMsg({ ok: false, text: String(e) });
@@ -123,6 +127,15 @@ export default function SettingsPage() {
             onChange={(e) => setForm({ ...form, store_phone: e.target.value })}
           />
         </label>
+        <label className="block text-sm">
+          الرقم الضريبي (يظهر على الفاتورة المطبوعة إن وُجد)
+          <input
+            className={`${inputClass} mt-1`}
+            dir="ltr"
+            value={form.store_tax_number}
+            onChange={(e) => setForm({ ...form, store_tax_number: e.target.value })}
+          />
+        </label>
         <button
           type="button"
           className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
@@ -132,6 +145,7 @@ export default function SettingsPage() {
                 ["store_name", form.store_name.trim()],
                 ["store_address", form.store_address.trim()],
                 ["store_phone", form.store_phone.trim()],
+                ["store_tax_number", form.store_tax_number.trim()],
               ],
               "تم حفظ بيانات المتجر",
             )

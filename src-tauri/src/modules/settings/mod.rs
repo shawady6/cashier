@@ -11,6 +11,7 @@ pub const ALLOWED_KEYS: &[&str] = &[
     "store_name",
     "store_address",
     "store_phone",
+    "store_tax_number",
     "currency",
     "language",
     "theme",
@@ -96,6 +97,34 @@ pub async fn set(pool: &SqlitePool, key: &str, value: &str) -> Result<(), AppErr
     Ok(())
 }
 
+/// حفظ عدة إعدادات دفعة واحدة داخل معاملة واحدة بدل استدعاء منفصل لكل مفتاح: إما كل
+/// القيم تتحفظ مع بعض أو ولا واحدة فيها (أي خطأ تحقق في أي مفتاح يرجّع الكل، زي قاعدة
+/// "كل عملية داخل transaction واحدة وأي فشل يرجّع كل شيء").
+pub async fn set_many(pool: &SqlitePool, entries: &[(String, String)]) -> Result<(), AppError> {
+    for (key, value) in entries {
+        if !ALLOWED_KEYS.contains(&key.as_str()) {
+            return Err(AppError::Validation(format!("إعداد غير معروف: {key}")));
+        }
+        validate(pool, key, value).await?;
+    }
+    let mut tx = pool.begin().await?;
+    for (key, value) in entries {
+        sqlx::query(
+            "INSERT INTO settings (setting_key, setting_value) VALUES (?1, ?2) \
+             ON CONFLICT(setting_key) DO UPDATE SET \
+               setting_value = excluded.setting_value, \
+               updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
+        )
+        .bind(key)
+        .bind(value)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    tracing::info!("تم تحديث {} إعداد دفعة واحدة", entries.len());
+    Ok(())
+}
+
 pub async fn list_business_profiles(pool: &SqlitePool) -> Result<Vec<BusinessProfile>, AppError> {
     let rows = sqlx::query_as::<_, BusinessProfile>(
         "SELECT id, code, name_ar, name_en, track_expiry, track_batches, \
@@ -110,10 +139,11 @@ pub async fn list_business_profiles(pool: &SqlitePool) -> Result<Vec<BusinessPro
 async fn validate(pool: &SqlitePool, key: &str, value: &str) -> Result<(), AppError> {
     let bad = |msg: &str| AppError::Validation(msg.to_string());
     match key {
-        "store_name" | "store_address" | "store_phone" => {
+        "store_name" | "store_address" | "store_phone" | "store_tax_number" => {
             let max = match key {
                 "store_name" => 120,
                 "store_address" => 250,
+                "store_tax_number" => 40,
                 _ => 30,
             };
             if value.chars().count() > max {
@@ -330,6 +360,33 @@ mod tests {
         let pool = memory_pool().await;
         let err = set(&pool, "hacker_key", "1").await.unwrap_err();
         assert!(matches!(err, AppError::Validation(_)));
+    }
+
+    #[tokio::test]
+    async fn set_many_is_all_or_nothing() {
+        let pool = memory_pool().await;
+        // مفتاح تاني غلط لازم يرجّع كل حاجة في الدفعة، حتى اللي كان هيتحفظ لوحده بنجاح
+        let err = set_many(
+            &pool,
+            &[("store_name".into(), "متجري".into()), ("theme".into(), "purple".into())],
+        )
+        .await
+        .unwrap_err();
+        assert!(matches!(err, AppError::Validation(_)));
+        assert_eq!(get_all(&pool).await.unwrap().get("store_name").map(String::as_str), Some(""));
+
+        set_many(
+            &pool,
+            &[
+                ("store_name".into(), "متجري".into()),
+                ("store_tax_number".into(), "123-456-789".into()),
+            ],
+        )
+        .await
+        .unwrap();
+        let s = get_all(&pool).await.unwrap();
+        assert_eq!(s.get("store_name").map(String::as_str), Some("متجري"));
+        assert_eq!(s.get("store_tax_number").map(String::as_str), Some("123-456-789"));
     }
 
     #[tokio::test]

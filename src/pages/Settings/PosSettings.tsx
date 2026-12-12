@@ -19,7 +19,7 @@ function bpToPercent(bp: string | undefined): string {
 
 export default function PosSettings() {
   const settings = useSettingsStore((s) => s.settings);
-  const update = useSettingsStore((s) => s.update);
+  const updateMany = useSettingsStore((s) => s.updateMany);
   const [tax, setTax] = useState("0");
   const [footer, setFooter] = useState("");
   const [keys, setKeys] = useState<Record<ShortcutAction, string>>(DEFAULT_SHORTCUTS);
@@ -35,7 +35,7 @@ export default function PosSettings() {
 
   async function save(entries: [string, string][], okText: string) {
     try {
-      for (const [k, v] of entries) await update(k, v);
+      await updateMany(entries);
       setMsg({ ok: true, text: okText });
     } catch (e) {
       setMsg({ ok: false, text: String(e) });

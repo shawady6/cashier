@@ -88,11 +88,17 @@ pub async fn get(pool: &SqlitePool, id: &str) -> Result<SaleDetail, AppError> {
     .bind(id)
     .fetch_optional(pool)
     .await?;
+    let cashier_name: Option<String> = sqlx::query_scalar(
+        "SELECT u.display_name FROM sales s JOIN users u ON u.id = s.cashier_id WHERE s.id = ?1",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
 
     Ok(SaleDetail {
         id: h.0, invoice_no: h.1, created_at: h.2, payment_status: h.3, subtotal_minor: h.4,
         item_discount_minor: h.5, invoice_discount_minor: h.6, tax_minor: h.7, total_minor: h.8,
-        paid_minor: h.9, change_minor: h.10, note: h.11, customer_name,
+        paid_minor: h.9, change_minor: h.10, note: h.11, customer_name, cashier_name,
         due_minor: (h.8 - (h.9 - h.10)).max(0), items, payments, returns,
     })
 }

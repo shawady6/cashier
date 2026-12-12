@@ -56,6 +56,7 @@ pub const COMMAND_POLICY: &[(&str, Rule)] = &[
     ("get_settings", Rule::Login),
     ("get_public_settings", Rule::Open),
     ("set_setting", Rule::Login), // الصلاحية الفعلية حسب المفتاح داخل الأمر
+    ("set_settings", Rule::Login), // نفس الفكرة، لكن لعدة مفاتيح دفعة واحدة
     ("list_business_profiles", Rule::Open),
     // الدخول والمستخدمون
     ("auth_status", Rule::Open),

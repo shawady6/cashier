@@ -131,9 +131,11 @@ export function receiptLines(sale: SaleDetail, s: ReceiptSettings): Line[] {
   const L: Line[] = [{ center: s.storeName || "المتجر", big: true }];
   if (s.address) L.push({ center: s.address });
   if (s.phone) L.push({ center: s.phone });
+  if (s.taxNumber) L.push({ center: `الرقم الضريبي: ${s.taxNumber}` });
   L.push({ rule: true });
   L.push({ start: "فاتورة", end: sale.invoiceNo });
   L.push({ start: "التاريخ", end: formatDateTime(sale.createdAt) });
+  if (sale.cashierName) L.push({ start: "الكاشير", end: sale.cashierName });
   L.push({ rule: true });
   for (const i of sale.items) {
     L.push({ start: `${i.nameAr}${i.variantName ? ` - ${i.variantName}` : ""}`, bold: true });
