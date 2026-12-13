@@ -41,6 +41,19 @@ async fn password_policy() {
     assert!(setup_owner(&pool, "a b", "م", "Strong-Pass-1").await.is_err());
 }
 
+#[test]
+fn password_rejects_common_and_sequential_passwords_even_if_long_enough() {
+    // أطول من حد الطول الأدنى، لكنها من أشهر كلمات المرور المسرّبة أو تسلسل صرف
+    assert!(super::password::validate_password("password123", "m", 8).is_err());
+    assert!(super::password::validate_password("Password123".to_lowercase().as_str(), "m", 8).is_err());
+    assert!(super::password::validate_password("qwertyuiop", "m", 8).is_err());
+    assert!(super::password::validate_password("12345678", "m", 8).is_err());
+    assert!(super::password::validate_password("abcdefghij", "m", 8).is_err());
+    assert!(super::password::validate_password("jihgfedcba", "m", 8).is_err());
+    // باسورد قوي وعشوائي لازم يعدّي
+    assert!(super::password::validate_password("Tr0ub4dor-Xk9!", "m", 8).is_ok());
+}
+
 #[tokio::test]
 async fn login_success_and_same_error_for_unknown_or_wrong() {
     let pool = memory_pool().await;

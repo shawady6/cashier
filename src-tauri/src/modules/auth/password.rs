@@ -34,6 +34,27 @@ pub fn dummy_verify(secret: &str) {
     let _ = verify(secret, stored);
 }
 
+/// كلمات مرور شائعة جدًا تمر من فحص الطول لكنها سهلة التخمين بشكل خطير
+/// (قوائم تسريبات كلمات المرور الشهيرة دائمًا تجرّبها أولًا).
+const COMMON_PASSWORDS: &[&str] = &[
+    "password", "password1", "password12", "password123", "12345678", "123456789",
+    "1234567890", "qwertyui", "qwertyuiop", "letmein1", "letmein12", "admin1234",
+    "welcome1", "welcome12", "iloveyou1", "trustno1", "changeme1", "passw0rd",
+    "123123123", "abcd1234", "qazwsx123", "p@ssw0rd", "p@ssword", "11111111",
+    "00000000", "zxcvbnm1", "asdfghjk",
+];
+
+/// تسلسل تصاعدي أو تنازلي صرف في ترميز الحروف (مثل "abcdefgh" أو "87654321").
+fn is_sequential_run(s: &str) -> bool {
+    let chars: Vec<char> = s.chars().collect();
+    if chars.len() < 4 {
+        return false;
+    }
+    let ascending = chars.windows(2).all(|w| (w[1] as i32) - (w[0] as i32) == 1);
+    let descending = chars.windows(2).all(|w| (w[0] as i32) - (w[1] as i32) == 1);
+    ascending || descending
+}
+
 pub fn validate_password(password: &str, username: &str, min_len: usize) -> Result<(), AppError> {
     let bad = |m: String| Err(AppError::Validation(m));
     if password.chars().count() < min_len {
@@ -51,6 +72,10 @@ pub fn validate_password(password: &str, username: &str, min_len: usize) -> Resu
     let first = password.chars().next().unwrap_or(' ');
     if password.chars().all(|c| c == first) {
         return bad("الباسورد سهل التخمين".into());
+    }
+    let normalized = password.to_lowercase();
+    if COMMON_PASSWORDS.contains(&normalized.as_str()) || is_sequential_run(&normalized) {
+        return bad("الباسورد شائع جدًا وسهل التخمين، اختر باسورد أقوى".into());
     }
     Ok(())
 }

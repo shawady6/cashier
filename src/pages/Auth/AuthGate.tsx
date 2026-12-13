@@ -26,7 +26,7 @@ function Shell({ title, subtitle, children }: { title: string; subtitle?: string
 }
 
 export default function AuthGate({ children }: { children: ReactNode }) {
-  const { ready, status, session, loadError, refresh, setSession } = useAuthStore();
+  const { ready, status, session, loadError, refresh, setSession, lock } = useAuthStore();
 
   useEffect(() => {
     void refresh();
@@ -43,6 +43,20 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     }, POLL_MS);
     return () => clearInterval(t);
   }, [session?.userId, setSession]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // قفل فوري (بدون انتظار مهلة الخمول) لما شاشة الجهاز تختفي: قفل شاشة ويندوز،
+  // تصغير النافذة، أو السكون. بدون ده ممكن الكاشير يسيب التطبيق مفتوح لحد ما
+  // مهلة الخمول (دقائق) تخلص حتى لو ويندوز نفسه مقفول بالفعل.
+  useEffect(() => {
+    if (!session || session.locked) return;
+    function onVisibility() {
+      if (document.visibilityState === "hidden") {
+        void lock();
+      }
+    }
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [session?.userId, session?.locked, lock]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!ready) return <div className="p-8 text-center text-slate-500">جارٍ التحميل...</div>;
   if (loadError)
