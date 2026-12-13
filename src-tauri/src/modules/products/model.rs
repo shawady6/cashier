@@ -128,6 +128,22 @@ pub struct ProductFilter {
     pub offset: Option<i64>,
 }
 
+/// تعديل جماعي لسعر البيع لمجموعة منتجات دفعة واحدة. يطال سعر البيع الأساسي
+/// فقط للمنتج (بدون المتغيرات أو وحدات البيع الإضافية ذات السعر الخاص، وبدون
+/// سعر الشراء إطلاقًا — ده بيتحدّث تلقائيًا من فواتير الشراء بالتكلفة
+/// المرجّحة، حسب قاعدة رقم 5 في CLAUDE.md، وتعديله يدويًا جماعيًا هنا ممكن
+/// يكسر اتساق التكلفة الفعلية للمخزون).
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BulkPriceAdjustInput {
+    pub ids: Vec<String>,
+    /// "percent" | "amount"
+    pub kind: String,
+    #[serde(default)]
+    pub increase: bool,
+    pub value: String,
+}
+
 // ---------- الإخراج ----------
 
 #[derive(Debug, Serialize, sqlx::FromRow)]

@@ -89,6 +89,7 @@ pub fn run() {
             commands::save_product,
             commands::preview_product_prices,
             commands::set_product_archived,
+            commands::bulk_adjust_sale_price,
             commands::find_product_by_barcode,
             commands::set_product_image,
             commands::remove_product_image,

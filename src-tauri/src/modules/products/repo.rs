@@ -4,10 +4,11 @@ use sqlx::{Sqlite, SqlitePool, Transaction};
 use uuid::Uuid;
 
 use crate::app_core::error::AppError;
+use crate::app_core::money::{div_round, parse_minor, parse_percent_bp};
 use crate::app_core::quantity::parse_qty;
 use crate::app_core::text::normalize;
 
-use super::model::ProductInput;
+use super::model::{BulkPriceAdjustInput, ProductInput};
 use super::validate::{err, parse, Parsed};
 
 type Tx<'a> = Transaction<'a, Sqlite>;
@@ -399,4 +400,46 @@ pub async fn set_archived(pool: &SqlitePool, id: &str, archived: bool) -> Result
     }
     tracing::info!("{} المنتج {id}", if archived { "تمت أرشفة" } else { "تم استرجاع" });
     Ok(())
+}
+
+/// تعديل جماعي لسعر البيع الأساسي لمجموعة منتجات، داخل معاملة واحدة (كل شيء
+/// ينجح أو يرجع كله). السعر الناتج لا يقل عن صفر.
+pub async fn bulk_adjust_sale_price(pool: &SqlitePool, input: &BulkPriceAdjustInput) -> Result<usize, AppError> {
+    if input.ids.is_empty() {
+        return err("اختر منتجًا واحدًا على الأقل");
+    }
+    if input.ids.len() > 1000 {
+        return err("عدد كبير جدًا من المنتجات دفعة واحدة");
+    }
+    let sign: i128 = if input.increase { 1 } else { -1 };
+    let percent_bp = if input.kind == "percent" { Some(parse_percent_bp(&input.value)?) } else { None };
+    let flat = if input.kind == "amount" { Some(parse_minor(&input.value)?) } else { None };
+    if percent_bp.is_none() && flat.is_none() {
+        return err("نوع التعديل غير معروف");
+    }
+
+    let mut tx = pool.begin().await?;
+    let mut n = 0usize;
+    for id in &input.ids {
+        let old: Option<i64> = sqlx::query_scalar("SELECT sale_price FROM products WHERE id = ?1")
+            .bind(id)
+            .fetch_optional(&mut *tx)
+            .await?;
+        let Some(old) = old else { continue };
+        let delta: i128 = match (percent_bp, flat) {
+            (Some(bp), _) => div_round(i128::from(old) * i128::from(bp), 10_000),
+            (_, Some(a)) => i128::from(a),
+            _ => unreachable!(),
+        };
+        let new_price = (i128::from(old) + sign * delta).max(0) as i64;
+        sqlx::query("UPDATE products SET sale_price = ?2, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ?1")
+            .bind(id)
+            .bind(new_price)
+            .execute(&mut *tx)
+            .await?;
+        n += 1;
+    }
+    tx.commit().await?;
+    tracing::info!("تعديل جماعي لسعر البيع لـ {n} منتج");
+    Ok(n)
 }

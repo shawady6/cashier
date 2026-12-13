@@ -367,6 +367,53 @@ async fn filters_for_low_stock_out_of_stock_and_no_barcode_work_and_match_the_co
 }
 
 #[tokio::test]
+async fn bulk_adjust_sale_price_applies_percent_and_amount_atomically() {
+    let pool = memory_pool().await;
+    let mut a = input("أ");
+    a.sale_price = "100".into();
+    let a_id = save(&pool, &a).await.unwrap();
+    let mut b = input("ب");
+    b.sale_price = "50".into();
+    let b_id = save(&pool, &b).await.unwrap();
+
+    // زيادة 10% على الاثنين
+    let n = bulk_adjust_sale_price(
+        &pool,
+        &BulkPriceAdjustInput { ids: vec![a_id.clone(), b_id.clone()], kind: "percent".into(), increase: true, value: "10".into() },
+    )
+    .await
+    .unwrap();
+    assert_eq!(n, 2);
+    assert_eq!(get(&pool, &a_id).await.unwrap().sale_price, 11000);
+    assert_eq!(get(&pool, &b_id).await.unwrap().sale_price, 5500);
+
+    // نقص مبلغ ثابت 20 جنيه، مع عدم النزول تحت صفر
+    bulk_adjust_sale_price(
+        &pool,
+        &BulkPriceAdjustInput { ids: vec![a_id.clone(), b_id.clone()], kind: "amount".into(), increase: false, value: "20".into() },
+    )
+    .await
+    .unwrap();
+    assert_eq!(get(&pool, &a_id).await.unwrap().sale_price, 9000);
+    assert_eq!(get(&pool, &b_id).await.unwrap().sale_price, 3500);
+
+    bulk_adjust_sale_price(
+        &pool,
+        &BulkPriceAdjustInput { ids: vec![b_id.clone()], kind: "amount".into(), increase: false, value: "1000".into() },
+    )
+    .await
+    .unwrap();
+    assert_eq!(get(&pool, &b_id).await.unwrap().sale_price, 0); // ما تنزلش تحت صفر
+
+    // تعديل غير معروف النوع يُرفض
+    assert!(
+        bulk_adjust_sale_price(&pool, &BulkPriceAdjustInput { ids: vec![a_id], kind: "nope".into(), increase: true, value: "1".into() })
+            .await
+            .is_err()
+    );
+}
+
+#[tokio::test]
 async fn archive_hides_product_and_can_restore() {
     let pool = memory_pool().await;
     let id = save(&pool, &input("منتج")).await.unwrap();

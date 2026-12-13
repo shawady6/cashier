@@ -128,6 +128,16 @@ pub async fn set_product_archived(
     products::set_archived(&state.db, &id, archived).await
 }
 
+/// تعديل جماعي لسعر البيع الأساسي لمجموعة منتجات دفعة واحدة.
+#[tauri::command]
+pub async fn bulk_adjust_sale_price(
+    state: State<'_, AppState>,
+    input: products::BulkPriceAdjustInput,
+) -> Result<usize, AppError> {
+    crate::commands::guard(&state, "bulk_adjust_sale_price").await?;
+    products::bulk_adjust_sale_price(&state.db, &input).await
+}
+
 #[tauri::command]
 pub async fn find_product_by_barcode(
     state: State<'_, AppState>,

@@ -16,6 +16,7 @@ import {
 } from "../../services/api";
 import { useAuthStore } from "../../store/authStore";
 import { useSettingsStore } from "../../store/settingsStore";
+import BulkPriceDialog from "./BulkPriceDialog";
 import ProductForm from "./ProductForm";
 import OpeningStock from "./OpeningStock";
 import StockDialog from "./StockDialog";
@@ -42,6 +43,8 @@ export default function ProductsPage() {
   const [sort, setSort] = useState<NonNullable<ProductFilter["sort"]>>("name");
   const [sortDesc, setSortDesc] = useState(false);
   const [page, setPage] = useState(0);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [editing, setEditing] = useState<{ id: string | null } | null>(null);
   const [openingStock, setOpeningStock] = useState(false);
   const [stockFor, setStockFor] = useState<ProductListItem | null>(null);
@@ -82,6 +85,7 @@ export default function ProductsPage() {
       .then(([r, c]) => {
         setProducts(r);
         setTotal(c);
+        setSelected(new Set());
         setError(null);
       })
       .catch((e) => setError(String(e)));
@@ -123,6 +127,11 @@ export default function ProductsPage() {
           <Plus size={16} /> منتج جديد
         </button>
         <button className={btnGhost} onClick={() => setOpeningStock(true)} disabled={units.length === 0}><Boxes size={16} /> رصيد افتتاحي</button>
+        {selected.size > 0 && (
+          <button className={btnGhost} onClick={() => setBulkOpen(true)}>
+            تعديل جماعي للسعر ({selected.size})
+          </button>
+        )}
       </div>
 
       <div className={`${cardClass} mb-4 flex flex-wrap items-center gap-3 p-3`}>
@@ -182,6 +191,13 @@ export default function ProductsPage() {
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40">
             <tr>
+              <th className="w-10 px-2">
+                <input
+                  type="checkbox"
+                  checked={products.length > 0 && selected.size === products.length}
+                  onChange={(e) => setSelected(e.target.checked ? new Set(products.map((p) => p.id)) : new Set())}
+                />
+              </th>
               <th className="px-4 py-2 text-start">المنتج</th>
               <th className="px-4 py-2 text-start">التصنيف / الماركة</th>
               <th className="px-4 py-2 text-start">الباركود</th>
@@ -195,10 +211,24 @@ export default function ProductsPage() {
           </thead>
           <tbody>
             {products.length === 0 && (
-              <tr><td colSpan={9} className="px-4 py-10 text-center text-slate-500">لا توجد منتجات مطابقة</td></tr>
+              <tr><td colSpan={10} className="px-4 py-10 text-center text-slate-500">لا توجد منتجات مطابقة</td></tr>
             )}
             {products.map((p) => (
               <tr key={p.id} className={`border-t border-slate-100 dark:border-slate-700 ${p.archived ? "opacity-60" : ""}`}>
+                <td className="px-2 py-2">
+                  <input
+                    type="checkbox"
+                    checked={selected.has(p.id)}
+                    onChange={(e) =>
+                      setSelected((s) => {
+                        const next = new Set(s);
+                        if (e.target.checked) next.add(p.id);
+                        else next.delete(p.id);
+                        return next;
+                      })
+                    }
+                  />
+                </td>
                 <td className="px-4 py-2">
                   <div className="font-medium">{p.nameAr}</div>
                   <div className="text-xs text-slate-500 text-end" dir="ltr">
@@ -246,6 +276,13 @@ export default function ProductsPage() {
       )}
 
       {openingStock && <OpeningStock onClose={() => setOpeningStock(false)} onDone={() => { setOpeningStock(false); loadProducts(); }} />}
+      {bulkOpen && (
+        <BulkPriceDialog
+          ids={[...selected]}
+          onClose={() => setBulkOpen(false)}
+          onDone={() => { setBulkOpen(false); loadProducts(); }}
+        />
+      )}
       {stockFor && (
         <StockDialog product={stockFor} onClose={() => setStockFor(null)} onDone={() => { setStockFor(null); loadProducts(); }} />
       )}

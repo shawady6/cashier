@@ -599,6 +599,8 @@ export const api = {
   getProduct: (id: string) => invoke<ProductDetail>("get_product", { id }),
   saveProduct: (input: ProductInput) => invoke<string>("save_product", { input }),
   setProductArchived: (id: string, archived: boolean) => invoke<void>("set_product_archived", { id, archived }),
+  bulkAdjustSalePrice: (input: { ids: string[]; kind: "percent" | "amount"; increase: boolean; value: string }) =>
+    invoke<number>("bulk_adjust_sale_price", { input }),
   setProductImage: (id: string, dataBase64: string) => invoke<void>("set_product_image", { id, dataBase64 }),
   removeProductImage: (id: string) => invoke<void>("remove_product_image", { id }),
   getProductImage: (id: string) => invoke<string | null>("get_product_image", { id }),

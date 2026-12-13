@@ -11,4 +11,4 @@ mod tests;
 
 pub use model::*;
 pub use query::{count, create_unit, find_by_barcode, get, list, list_units, search_sellables};
-pub use repo::{save, set_archived};
+pub use repo::{bulk_adjust_sale_price, save, set_archived};
