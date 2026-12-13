@@ -115,7 +115,7 @@ async fn supplier(pool: &SqlitePool, name: &str) -> String {
 
 async fn buy(pool: &SqlitePool, sup: &str, pid: &str, qty: &str, cost: &str) -> String {
     let input = PurchaseInput {
-        id: None, supplier_id: sup.into(), warehouse_id: WH.into(), supplier_invoice_no: String::new(), note: String::new(), discount: None,
+        id: None, supplier_id: sup.into(), warehouse_id: WH.into(), supplier_invoice_no: String::new(), invoice_date: None, note: String::new(), discount: None, tax: None,
         items: vec![PurchaseItemInput { product_id: pid.into(), variant_id: None, unit_id: None, qty: qty.into(), unit_cost: cost.into(), factor: None, sale_price: None }],
     };
     let id = purchases::save_draft(pool, &input).await.unwrap();
@@ -133,7 +133,7 @@ async fn purchases_report_counts_received_only_with_returns_and_payments() {
     buy(&pool, &s2, &p, "5", "12").await; // 60
     // مسودة لا تدخل التقرير
     let draft = PurchaseInput {
-        id: None, supplier_id: s1.clone(), warehouse_id: WH.into(), supplier_invoice_no: String::new(), note: String::new(), discount: None,
+        id: None, supplier_id: s1.clone(), warehouse_id: WH.into(), supplier_invoice_no: String::new(), invoice_date: None, note: String::new(), discount: None, tax: None,
         items: vec![PurchaseItemInput { product_id: p.clone(), variant_id: None, unit_id: None, qty: "100".into(), unit_cost: "10".into(), factor: None, sale_price: None }],
     };
     purchases::save_draft(&pool, &draft).await.unwrap();

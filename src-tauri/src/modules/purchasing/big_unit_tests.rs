@@ -25,7 +25,7 @@ fn carton_line(pid: &str, qty: &str, cost: &str, factor: Option<&str>, price: Op
 }
 
 fn draft(sup: &str, items: Vec<PurchaseItemInput>) -> PurchaseInput {
-    PurchaseInput { id: None, supplier_id: sup.into(), warehouse_id: WH.into(), supplier_invoice_no: String::new(), note: String::new(), discount: None, items }
+    PurchaseInput { id: None, supplier_id: sup.into(), warehouse_id: WH.into(), supplier_invoice_no: String::new(), invoice_date: None, note: String::new(), discount: None, tax: None, items }
 }
 
 async fn receive_new(pool: &SqlitePool, sup: &str, items: Vec<PurchaseItemInput>) -> String {

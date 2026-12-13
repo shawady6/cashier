@@ -48,6 +48,7 @@ export default function PurchaseView({ id, onClose, startConfirm = false }: { id
           <div>المخزن: <b>{d.warehouseName}</b></div>
           <div>الحالة: <b>{statusLabel[d.header.status] ?? d.header.status}</b></div>
           <div>فاتورة المورد: <b>{d.header.supplierInvoiceNo || "—"}</b></div>
+          <div>تاريخ الفاتورة: <b dir="ltr">{d.header.invoiceDate || "—"}</b></div>
         </div>
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/40"><tr><th className="p-2 text-start">الصنف</th><th className="p-2 text-start">الكمية</th><th className="p-2 text-start">التكلفة</th><th className="p-2 text-start">الإجمالي</th><th className="p-2 text-start">مرتجع</th>{showReturn && <th className="p-2 text-start">كمية المرتجع</th>}</tr></thead>
@@ -72,6 +73,7 @@ export default function PurchaseView({ id, onClose, startConfirm = false }: { id
         <div className="grid gap-1 text-sm sm:w-72">
           <div className="flex justify-between"><span>المجموع</span><span>{formatMoney(d.subtotalMinor)}</span></div>
           <div className="flex justify-between"><span>الخصم</span><span>{formatMoney(d.discountMinor)}</span></div>
+          {d.taxMinor > 0 && <div className="flex justify-between"><span>ضريبة إضافية</span><span>{formatMoney(d.taxMinor)}</span></div>}
           <div className="flex justify-between font-bold"><span>الإجمالي</span><span>{formatMoney(d.header.totalMinor)}</span></div>
           {received && <>
             <div className="flex justify-between"><span>المرتجع</span><span>{formatMoney(d.header.returnedMinor)}</span></div>

@@ -19,7 +19,7 @@ fn line(pid: &str, qty: &str, cost: &str) -> PurchaseItemInput {
 }
 
 fn input(sup: &str, items: Vec<PurchaseItemInput>) -> PurchaseInput {
-    PurchaseInput { id: None, supplier_id: sup.into(), warehouse_id: WH.into(), supplier_invoice_no: "A-1".into(), note: String::new(), discount: None, items }
+    PurchaseInput { id: None, supplier_id: sup.into(), warehouse_id: WH.into(), supplier_invoice_no: "A-1".into(), invoice_date: None, note: String::new(), discount: None, tax: None, items }
 }
 
 async fn on_hand(pool: &SqlitePool, pid: &str) -> (i64, i64) {
@@ -87,6 +87,56 @@ async fn invoice_discount_reduces_stock_value_exactly() {
     purchases::receive_purchase(&pool, &id).await.unwrap();
     let total_value = on_hand(&pool, &a).await.1 + on_hand(&pool, &b).await.1;
     assert_eq!(total_value, 3501);
+}
+
+#[tokio::test]
+async fn unregistered_purchase_tax_is_added_to_cost_and_distributed_across_items() {
+    // ضريبة إضافية غير قابلة للاسترداد (مثل ضريبة على مورد غير مسجَّل) تُضاف
+    // للتكلفة بدل ما تُخصم، وتدخل قيمة المخزون الفعلية عند الاستلام.
+    let pool = memory_pool().await;
+    let s = supplier(&pool, "مورد").await;
+    let a = product(&pool, "أ", "1", "5").await;
+    let b = product(&pool, "ب", "1", "5").await;
+    let mut i = input(&s, vec![line(&a, "3", "10"), line(&b, "1", "10")]);
+    i.tax = Some("4".into());
+    let id = purchases::save_draft(&pool, &i).await.unwrap();
+    let d = purchases::get(&pool, &id).await.unwrap();
+    assert_eq!(d.subtotal_minor, 4000);
+    assert_eq!(d.tax_minor, 400);
+    assert_eq!(d.header.total_minor, 4400); // subtotal + tax (بدون خصم هنا)
+    assert_eq!(d.items.iter().map(|x| x.net_minor).sum::<i64>(), 4400); // التوزيع = الإجمالي بالضبط
+    purchases::receive_purchase(&pool, &id).await.unwrap();
+    let total_value = on_hand(&pool, &a).await.1 + on_hand(&pool, &b).await.1;
+    assert_eq!(total_value, 4400); // الضريبة دخلت تكلفة المخزون فعليًا
+}
+
+#[tokio::test]
+async fn invoice_date_is_editable_while_draft_but_frozen_after_receiving() {
+    let pool = memory_pool().await;
+    let s = supplier(&pool, "مورد").await;
+    let a = product(&pool, "أ", "1", "5").await;
+    let mut i = input(&s, vec![line(&a, "1", "10")]);
+    i.invoice_date = Some("2026-01-05".into());
+    let id = purchases::save_draft(&pool, &i).await.unwrap();
+    assert_eq!(purchases::get(&pool, &id).await.unwrap().header.invoice_date.as_deref(), Some("2026-01-05"));
+    // تعديل التاريخ وهي Draft مسموح
+    let mut i2 = i;
+    i2.id = Some(id.clone());
+    i2.invoice_date = Some("2026-01-09".into());
+    purchases::save_draft(&pool, &i2).await.unwrap();
+    assert_eq!(purchases::get(&pool, &id).await.unwrap().header.invoice_date.as_deref(), Some("2026-01-09"));
+    // تاريخ غير صالح مرفوض
+    let mut bad_date = i2.clone();
+    bad_date.invoice_date = Some("05-01-2026".into());
+    assert!(purchases::save_draft(&pool, &bad_date).await.is_err());
+    // بعد الاستلام ما فيش تعديل على الفاتورة خالص (ولا حتى التاريخ)، زي باقي
+    // حقولها، حسب قاعدة CLAUDE.md: الفواتير المكتملة لا تُعدّل أبدًا
+    purchases::receive_purchase(&pool, &id).await.unwrap();
+    let mut after = i2;
+    after.id = Some(id.clone());
+    after.invoice_date = Some("2026-02-01".into());
+    assert!(purchases::save_draft(&pool, &after).await.is_err());
+    assert_eq!(purchases::get(&pool, &id).await.unwrap().header.invoice_date.as_deref(), Some("2026-01-09"));
 }
 
 #[tokio::test]

@@ -19,6 +19,10 @@ fn bad<T>(m: impl Into<String>) -> Result<T, AppError> {
 
 const MAX_LINES: usize = 300;
 
+fn valid_date(s: &str) -> bool {
+    s.len() == 10 && s.chars().enumerate().all(|(i, c)| if i == 4 || i == 7 { c == '-' } else { c.is_ascii_digit() })
+}
+
 struct Line {
     product_id: String,
     variant_id: Option<String>,
@@ -57,6 +61,22 @@ async fn save_in_tx(conn: &mut SqliteConnection, input: &PurchaseInput) -> Resul
     }
     if input.supplier_invoice_no.chars().count() > 60 || input.note.chars().count() > 500 {
         return bad("أحد الحقول أطول من الحد المسموح");
+    }
+    let invoice_date = match input.invoice_date.as_deref().map(str::trim) {
+        Some(d) if !d.is_empty() => {
+            if !valid_date(d) {
+                return bad("تاريخ الفاتورة غير صالح");
+            }
+            Some(d.to_string())
+        }
+        _ => None,
+    };
+    let tax = match input.tax.as_deref().map(str::trim) {
+        Some(t) if !t.is_empty() => parse_minor(t)?,
+        _ => 0,
+    };
+    if tax < 0 {
+        return bad("الضريبة لا يمكن أن تكون سالبة");
     }
     let sup: Option<(bool,)> = sqlx::query_as("SELECT is_active FROM suppliers WHERE id = ?1")
         .bind(&input.supplier_id)
@@ -97,8 +117,12 @@ async fn save_in_tx(conn: &mut SqliteConnection, input: &PurchaseInput) -> Resul
 
     let subtotal: i64 = lines.iter().map(|l| l.line_total).sum();
     let discount = discount_amount(subtotal, parse_discount(&input.discount)?)?;
-    let nets = allocate(discount, &lines.iter().map(|l| l.line_total).collect::<Vec<_>>());
-    let total = subtotal - discount;
+    let weights: Vec<i64> = lines.iter().map(|l| l.line_total).collect();
+    let discount_shares = allocate(discount, &weights);
+    // الضريبة الإضافية تُوزَّع بنفس منطق توزيع الخصم (نسبةً لقيمة كل بند)
+    // لكن بالزيادة بدل الخصم، فتدخل تكلفة المخزون الفعلية عند الاستلام.
+    let tax_shares = allocate(tax, &weights);
+    let total = subtotal - discount + tax;
 
     let id = match &input.id {
         Some(id) => {
@@ -112,16 +136,19 @@ async fn save_in_tx(conn: &mut SqliteConnection, input: &PurchaseInput) -> Resul
                 Some(_) => return bad("لا يمكن تعديل فاتورة شراء مستلمة أو ملغاة. استخدم المرتجع"),
             }
             sqlx::query(
-                "UPDATE purchases SET supplier_id=?2, warehouse_id=?3, supplier_invoice_no=?4, note=?5, subtotal_minor=?6, \
-                 discount_minor=?7, total_minor=?8, updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=?1",
+                "UPDATE purchases SET supplier_id=?2, warehouse_id=?3, supplier_invoice_no=?4, invoice_date=?5, note=?6, \
+                 subtotal_minor=?7, discount_minor=?8, tax_minor=?9, total_minor=?10, \
+                 updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=?1",
             )
             .bind(id)
             .bind(&input.supplier_id)
             .bind(&input.warehouse_id)
             .bind(input.supplier_invoice_no.trim())
+            .bind(&invoice_date)
             .bind(input.note.trim())
             .bind(subtotal)
             .bind(discount)
+            .bind(tax)
             .bind(total)
             .execute(&mut *conn)
             .await?;
@@ -132,17 +159,20 @@ async fn save_in_tx(conn: &mut SqliteConnection, input: &PurchaseInput) -> Resul
             let id = Uuid::new_v4().to_string();
             let no = next_number(conn, "purchase", "PUR-").await?;
             sqlx::query(
-                "INSERT INTO purchases (id, purchase_no, supplier_id, warehouse_id, supplier_invoice_no, note, subtotal_minor, discount_minor, total_minor) \
-                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+                "INSERT INTO purchases (id, purchase_no, supplier_id, warehouse_id, supplier_invoice_no, invoice_date, note, \
+                 subtotal_minor, discount_minor, tax_minor, total_minor) \
+                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
             )
             .bind(&id)
             .bind(&no)
             .bind(&input.supplier_id)
             .bind(&input.warehouse_id)
             .bind(input.supplier_invoice_no.trim())
+            .bind(&invoice_date)
             .bind(input.note.trim())
             .bind(subtotal)
             .bind(discount)
+            .bind(tax)
             .bind(total)
             .execute(&mut *conn)
             .await?;
@@ -150,7 +180,7 @@ async fn save_in_tx(conn: &mut SqliteConnection, input: &PurchaseInput) -> Resul
         }
     };
 
-    for (i, (l, alloc)) in lines.iter().zip(&nets).enumerate() {
+    for (i, ((l, d_alloc), t_alloc)) in lines.iter().zip(&discount_shares).zip(&tax_shares).enumerate() {
         sqlx::query(
             "INSERT INTO purchase_items (id, purchase_id, line_no, product_id, variant_id, name_ar, variant_name, unit_id, unit_name, \
              unit_factor_micro, qty_milli, base_qty_milli, unit_cost_minor, line_total_minor, net_minor, new_sale_price_minor) \
@@ -170,7 +200,7 @@ async fn save_in_tx(conn: &mut SqliteConnection, input: &PurchaseInput) -> Resul
         .bind(l.base_qty)
         .bind(l.unit_cost)
         .bind(l.line_total)
-        .bind(l.line_total - alloc)
+        .bind(l.line_total - d_alloc + t_alloc)
         .bind(l.new_sale_price)
         .execute(&mut *conn)
         .await?;
@@ -252,7 +282,7 @@ pub async fn cancel_draft(pool: &SqlitePool, id: &str) -> Result<(), AppError> {
 
 pub async fn list(pool: &SqlitePool, f: &PurchaseFilter) -> Result<Vec<PurchaseRow>, AppError> {
     let mut qb: QueryBuilder<Sqlite> = QueryBuilder::new(
-        "SELECT p.id, p.purchase_no, s.name_ar AS supplier_name, p.supplier_invoice_no, p.status, p.total_minor, \
+        "SELECT p.id, p.purchase_no, s.name_ar AS supplier_name, p.supplier_invoice_no, p.invoice_date, p.status, p.total_minor, \
                 COALESCE((SELECT SUM(amount_minor) FROM purchase_payments WHERE purchase_id = p.id), 0) AS paid_minor, \
                 COALESCE((SELECT SUM(total_minor) FROM purchase_returns WHERE purchase_id = p.id), 0) AS returned_minor, \
                 p.created_at, p.received_at \
@@ -275,7 +305,7 @@ pub async fn list(pool: &SqlitePool, f: &PurchaseFilter) -> Result<Vec<PurchaseR
 
 pub async fn get(pool: &SqlitePool, id: &str) -> Result<PurchaseDetail, AppError> {
     let header = sqlx::query_as::<_, PurchaseRow>(
-        "SELECT p.id, p.purchase_no, s.name_ar AS supplier_name, p.supplier_invoice_no, p.status, p.total_minor, \
+        "SELECT p.id, p.purchase_no, s.name_ar AS supplier_name, p.supplier_invoice_no, p.invoice_date, p.status, p.total_minor, \
                 COALESCE((SELECT SUM(amount_minor) FROM purchase_payments WHERE purchase_id = p.id), 0) AS paid_minor, \
                 COALESCE((SELECT SUM(total_minor) FROM purchase_returns WHERE purchase_id = p.id), 0) AS returned_minor, \
                 p.created_at, p.received_at \
@@ -285,8 +315,8 @@ pub async fn get(pool: &SqlitePool, id: &str) -> Result<PurchaseDetail, AppError
     .fetch_optional(pool)
     .await?
     .ok_or_else(|| AppError::Validation("فاتورة الشراء غير موجودة".into()))?;
-    let extra: (String, String, String, String, i64, i64) = sqlx::query_as(
-        "SELECT p.supplier_id, p.warehouse_id, w.name_ar, p.note, p.subtotal_minor, p.discount_minor \
+    let extra: (String, String, String, String, i64, i64, i64) = sqlx::query_as(
+        "SELECT p.supplier_id, p.warehouse_id, w.name_ar, p.note, p.subtotal_minor, p.discount_minor, p.tax_minor \
          FROM purchases p JOIN warehouses w ON w.id = p.warehouse_id WHERE p.id = ?1",
     )
     .bind(id)
@@ -322,7 +352,7 @@ pub async fn get(pool: &SqlitePool, id: &str) -> Result<PurchaseDetail, AppError
     };
     Ok(PurchaseDetail {
         supplier_id: extra.0, warehouse_id: extra.1, warehouse_name: extra.2, note: extra.3,
-        subtotal_minor: extra.4, discount_minor: extra.5, outstanding_minor: outstanding,
+        subtotal_minor: extra.4, discount_minor: extra.5, tax_minor: extra.6, outstanding_minor: outstanding,
         header, items, payments, returns,
     })
 }

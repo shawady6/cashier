@@ -476,7 +476,7 @@ export interface CountDetail { header: CountRow; items: CountItem[] }
 export interface Supplier { id: string; nameAr: string; phone: string; address: string; notes: string; isActive: boolean; balanceMinor: number }
 export interface SupplierInput { id?: string; nameAr: string; phone: string; address: string; notes: string; isActive: boolean }
 export interface PurchaseRow {
-  id: string; purchaseNo: string; supplierName: string; supplierInvoiceNo: string; status: string;
+  id: string; purchaseNo: string; supplierName: string; supplierInvoiceNo: string; invoiceDate: string | null; status: string;
   totalMinor: number; paidMinor: number; returnedMinor: number; createdAt: string; receivedAt: string | null;
 }
 export interface PurchaseItemDetail {
@@ -486,14 +486,16 @@ export interface PurchaseItemDetail {
 }
 export interface PurchaseDetail {
   header: PurchaseRow; supplierId: string; warehouseId: string; warehouseName: string; note: string;
-  subtotalMinor: number; discountMinor: number; outstandingMinor: number;
+  subtotalMinor: number; discountMinor: number; taxMinor: number; outstandingMinor: number;
   items: PurchaseItemDetail[];
   payments: { id: string; method: string; amountMinor: number; note: string; createdAt: string }[];
   returns: { id: string; returnNo: string; totalMinor: number; note: string; createdAt: string }[];
 }
 export interface PurchaseInput {
-  id?: string; supplierId: string; warehouseId: string; supplierInvoiceNo: string; note: string;
+  id?: string; supplierId: string; warehouseId: string; supplierInvoiceNo: string; invoiceDate?: string | null; note: string;
   discount: DiscountInput | null;
+  /** ضريبة إضافية غير قابلة للاسترداد تُضاف للتكلفة (مثل ضريبة على مورد غير مسجَّل)، مبلغ بالجنيه */
+  tax?: string | null;
   items: { productId: string; variantId: string | null; unitId: string | null; qty: string; unitCost: string; factor?: string; salePrice?: string }[];
 }
 

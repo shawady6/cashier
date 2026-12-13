@@ -34,7 +34,7 @@ pub struct Supplier {
     pub balance_minor: i64,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PurchaseItemInput {
     pub product_id: String,
@@ -52,7 +52,7 @@ pub struct PurchaseItemInput {
     pub sale_price: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PurchaseInput {
     pub id: Option<String>,
@@ -60,9 +60,17 @@ pub struct PurchaseInput {
     pub warehouse_id: String,
     #[serde(default)]
     pub supplier_invoice_no: String,
+    /// تاريخ فاتورة المورد نفسه (YYYY-MM-DD)، فاضي = غير معروف. قابل للتعديل
+    /// فقط وهي Draft، زي باقي حقول الفاتورة.
+    #[serde(default)]
+    pub invoice_date: Option<String>,
     #[serde(default)]
     pub note: String,
     pub discount: Option<DiscountInput>,
+    /// ضريبة إضافية غير قابلة للاسترداد تُضاف للتكلفة (مثلًا على مشتريات من
+    /// مورد غير مسجَّل). مبلغ بالجنيه، فاضي = صفر.
+    #[serde(default)]
+    pub tax: Option<String>,
     pub items: Vec<PurchaseItemInput>,
 }
 
@@ -81,6 +89,7 @@ pub struct PurchaseRow {
     pub purchase_no: String,
     pub supplier_name: String,
     pub supplier_invoice_no: String,
+    pub invoice_date: Option<String>,
     pub status: String,
     pub total_minor: i64,
     pub paid_minor: i64,
@@ -141,6 +150,7 @@ pub struct PurchaseDetail {
     pub note: String,
     pub subtotal_minor: i64,
     pub discount_minor: i64,
+    pub tax_minor: i64,
     pub outstanding_minor: i64,
     pub items: Vec<PurchaseItemDetail>,
     pub payments: Vec<PurchasePayment>,

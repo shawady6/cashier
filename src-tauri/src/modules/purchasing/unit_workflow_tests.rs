@@ -37,7 +37,7 @@ fn line(pid: &str, unit: Option<&str>, qty: &str, cost: &str, price: Option<&str
 }
 
 async fn receive(pool: &SqlitePool, sup: &str, items: Vec<PurchaseItemInput>) {
-    let input = PurchaseInput { id: None, supplier_id: sup.into(), warehouse_id: WH.into(), supplier_invoice_no: String::new(), note: String::new(), discount: None, items };
+    let input = PurchaseInput { id: None, supplier_id: sup.into(), warehouse_id: WH.into(), supplier_invoice_no: String::new(), invoice_date: None, note: String::new(), discount: None, tax: None, items };
     let id = purchases::save_draft(pool, &input).await.unwrap();
     purchases::receive_purchase(pool, &id).await.unwrap();
 }
@@ -175,7 +175,7 @@ async fn buying_and_selling_options_are_enforced() {
     only_big.default_sell_big = true;
     let id = products::save(&pool, &only_big).await.unwrap();
 
-    let piece_buy = PurchaseInput { id: None, supplier_id: s.clone(), warehouse_id: WH.into(), supplier_invoice_no: String::new(), note: String::new(), discount: None, items: vec![line(&id, None, "5", "8", None)] };
+    let piece_buy = PurchaseInput { id: None, supplier_id: s.clone(), warehouse_id: WH.into(), supplier_invoice_no: String::new(), invoice_date: None, note: String::new(), discount: None, tax: None, items: vec![line(&id, None, "5", "8", None)] };
     assert!(purchases::save_draft(&pool, &piece_buy).await.is_err());
 
     receive(&pool, &s, vec![line(&id, Some(CARTON), "2", "90", None)]).await;

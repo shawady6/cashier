@@ -155,7 +155,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let lines: Vec<PurchaseItemInput> = range.map(|i| line_of(&items[i], &product_id[i])).collect();
         let purchase_id = purchases::save_draft(
             &pool,
-            &PurchaseInput { id: None, supplier_id: supplier_id.clone(), warehouse_id: warehouse_id.clone(), supplier_invoice_no: String::new(), note: "رصيد افتتاحي - بيانات تجربة".into(), discount: None, items: lines },
+            &PurchaseInput { id: None, supplier_id: supplier_id.clone(), warehouse_id: warehouse_id.clone(), supplier_invoice_no: String::new(), invoice_date: None, note: "رصيد افتتاحي - بيانات تجربة".into(), discount: None, tax: None, items: lines },
         )
         .await?;
         purchases::receive_purchase(&pool, &purchase_id).await?;

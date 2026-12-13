@@ -39,9 +39,11 @@ export default function PurchaseEditor({
   const [supplierId, setSupplierId] = useState("");
   const [warehouseId, setWarehouseId] = useState("");
   const [invoiceNo, setInvoiceNo] = useState("");
+  const [invoiceDate, setInvoiceDate] = useState("");
   const [note, setNote] = useState("");
   const [discKind, setDiscKind] = useState<"amount" | "percent">("amount");
   const [discValue, setDiscValue] = useState("");
+  const [taxValue, setTaxValue] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
   const [units, setUnits] = useState<Unit[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -66,8 +68,10 @@ export default function PurchaseEditor({
           setSupplierId(d.supplierId);
           setWarehouseId(d.warehouseId);
           setInvoiceNo(d.header.supplierInvoiceNo);
+          setInvoiceDate(d.header.invoiceDate ?? "");
           setNote(d.note);
           if (d.discountMinor > 0) setDiscValue(minorToInput(d.discountMinor));
+          if (d.taxMinor > 0) setTaxValue(minorToInput(d.taxMinor));
           const cache = new Map<string, ProductDetail>();
           const built: Line[] = [];
           for (const i of d.items) {
@@ -137,8 +141,10 @@ export default function PurchaseEditor({
     }, 0);
     const dv = toNum(discValue);
     const discount = Number.isFinite(dv) && dv > 0 ? (discKind === "percent" ? (subtotal * dv) / 100 : dv) : 0;
-    return Math.round(Math.max(0, subtotal - discount) * 100);
-  }, [lines, discKind, discValue]);
+    const tv = toNum(taxValue);
+    const tax = Number.isFinite(tv) && tv > 0 ? tv : 0;
+    return Math.round(Math.max(0, subtotal - discount + tax) * 100);
+  }, [lines, discKind, discValue, taxValue]);
 
   async function save(receiveNow: boolean) {
     setBusy(true);
@@ -149,8 +155,10 @@ export default function PurchaseEditor({
         supplierId,
         warehouseId,
         supplierInvoiceNo: invoiceNo,
+        invoiceDate: invoiceDate.trim() || null,
         note,
         discount: discValue.trim() ? { kind: discKind, value: discValue } : null,
+        tax: taxValue.trim() || undefined,
         items: lines.map((l) => {
           const c = l.choices.find((x) => x.unitId === l.state.unitId) ?? l.choices[0];
           const price = l.state.salePrice.trim();
@@ -211,7 +219,7 @@ export default function PurchaseEditor({
     <Modal title={id ? "تعديل مسودة شراء" : "فاتورة شراء جديدة"} onClose={close} wide footer={footer}>
       <div className="space-y-3">
         {error && <Alert kind="error">{error}</Alert>}
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-4">
           <label className="text-sm">المورد
             <select className={`${inputClass} mt-1`} value={supplierId} onChange={(e) => { setSupplierId(e.target.value); setDirty(true); }}>
               {suppliers.length === 0
@@ -227,6 +235,9 @@ export default function PurchaseEditor({
           </label>
           <label className="text-sm">رقم فاتورة المورد
             <input className={`${inputClass} mt-1`} value={invoiceNo} onChange={(e) => { setInvoiceNo(e.target.value); setDirty(true); }} />
+          </label>
+          <label className="text-sm">تاريخ فاتورة المورد
+            <input type="date" dir="ltr" className={`${inputClass} mt-1`} value={invoiceDate} onChange={(e) => { setInvoiceDate(e.target.value); setDirty(true); }} />
           </label>
         </div>
         <ItemPicker onPick={(sel) => { setDirty(true); void addLine(sel); }} />
@@ -248,7 +259,7 @@ export default function PurchaseEditor({
             </div>
           ))}
         </div>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-4">
           <label className="text-sm">خصم الفاتورة
             <div className="mt-1 flex gap-2">
               <input className={inputClass} dir="ltr" inputMode="decimal" value={discValue} onChange={(e) => { setDiscValue(e.target.value); setDirty(true); }} onFocus={selectOnFocus} />
@@ -256,6 +267,9 @@ export default function PurchaseEditor({
                 <option value="amount">ج.م</option><option value="percent">%</option>
               </select>
             </div>
+          </label>
+          <label className="text-sm" title="ضريبة إضافية غير قابلة للاسترداد تُضاف لتكلفة المخزون، مثل ضريبة على مشتريات من مورد غير مسجَّل">ضريبة إضافية على الفاتورة
+            <input className={`${inputClass} mt-1`} dir="ltr" inputMode="decimal" value={taxValue} onChange={(e) => { setTaxValue(e.target.value); setDirty(true); }} onFocus={selectOnFocus} />
           </label>
           <label className="text-sm sm:col-span-2">ملاحظة
             <input className={`${inputClass} mt-1`} value={note} onChange={(e) => { setNote(e.target.value); setDirty(true); }} />
