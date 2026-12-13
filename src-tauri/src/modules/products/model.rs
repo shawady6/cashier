@@ -111,6 +111,19 @@ pub struct ProductFilter {
     pub brand_id: Option<String>,
     #[serde(default)]
     pub include_archived: bool,
+    /// رصيد منخفض فقط (حد إعادة الطلب مُحدَّد والرصيد وصل له أو أقل).
+    #[serde(default)]
+    pub low_stock_only: bool,
+    /// نافد من المخزون فقط (الرصيد صفر أو أقل).
+    #[serde(default)]
+    pub out_of_stock_only: bool,
+    /// بدون أي باركود مسجَّل.
+    #[serde(default)]
+    pub no_barcode_only: bool,
+    /// عمود الترتيب: name (افتراضي) | stock | sale_price | purchase_price.
+    pub sort: Option<String>,
+    #[serde(default)]
+    pub sort_desc: bool,
     pub limit: Option<i64>,
     pub offset: Option<i64>,
 }

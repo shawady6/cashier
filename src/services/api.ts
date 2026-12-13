@@ -54,6 +54,12 @@ export interface ProductFilter {
   categoryId?: string;
   brandId?: string;
   includeArchived?: boolean;
+  lowStockOnly?: boolean;
+  outOfStockOnly?: boolean;
+  noBarcodeOnly?: boolean;
+  /** القيم المقبولة في Rust فقط (نص حرفي، مش اسم حقل يتحول camelCase) */
+  sort?: "name" | "stock" | "sale_price" | "purchase_price";
+  sortDesc?: boolean;
   limit?: number;
   offset?: number;
 }
@@ -589,6 +595,7 @@ export const api = {
   createUnit: (input: { nameAr: string; nameEn: string; allowsDecimal: boolean }) =>
     invoke<string>("create_unit", { input }),
   listProducts: (filter: ProductFilter) => invoke<ProductListItem[]>("list_products", { filter }),
+  listProductsCount: (filter: ProductFilter) => invoke<number>("list_products_count", { filter }),
   getProduct: (id: string) => invoke<ProductDetail>("get_product", { id }),
   saveProduct: (input: ProductInput) => invoke<string>("save_product", { input }),
   setProductArchived: (id: string, archived: boolean) => invoke<void>("set_product_archived", { id, archived }),

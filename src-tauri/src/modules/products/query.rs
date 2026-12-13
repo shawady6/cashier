@@ -13,6 +13,57 @@ fn like_escape(s: &str) -> String {
     s.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")
 }
 
+/// تعبير حساب الرصيد الحالي للمنتج (مُكرَّر بدل الإشارة لاسم العمود المحسوب
+/// في SELECT، لأن SQLite لا يسمح بالإشارة لاسم عمود من SELECT داخل WHERE).
+const STOCK_EXPR: &str = "COALESCE((SELECT SUM(sb.qty_milli) FROM stock_balances sb WHERE sb.product_id = p.id), 0)";
+
+/// يبني شروط WHERE المشتركة بين `list` و`count` (بحث، تصنيف، ماركة، أرشفة،
+/// رصيد منخفض/منتهي، بدون باركود) حتى يبقى العدّاد متوافقًا تمامًا مع القائمة.
+fn push_filters(qb: &mut QueryBuilder<Sqlite>, f: &ProductFilter) {
+    if !f.include_archived {
+        qb.push(" AND p.archived_at IS NULL");
+    }
+    if let Some(c) = &f.category_id {
+        qb.push(" AND p.category_id = ").push_bind(c.clone());
+    }
+    if let Some(b) = &f.brand_id {
+        qb.push(" AND p.brand_id = ").push_bind(b.clone());
+    }
+    if f.out_of_stock_only {
+        qb.push(" AND ").push(STOCK_EXPR).push(" <= 0");
+    }
+    if f.low_stock_only {
+        // "منخفض" فئة منفصلة عن "نافد تمامًا" (زي تصنيف الألوان في شاشة المنتجات:
+        // أحمر للنافد، كهرماني للمنخفض فقط)، فالرصيد لازم يكون أكبر من صفر.
+        qb.push(" AND p.min_stock_qty > 0 AND ").push(STOCK_EXPR).push(" > 0 AND ").push(STOCK_EXPR).push(" <= p.min_stock_qty");
+    }
+    if f.no_barcode_only {
+        qb.push(" AND NOT EXISTS (SELECT 1 FROM product_barcodes pb2 WHERE pb2.product_id = p.id)");
+    }
+    if let Some(q) = &f.query {
+        // كل كلمة يجب أن توجد في الاسم/SKU (بعد التطبيع) أو في باركود المنتج
+        for token in normalize(q).split(' ').filter(|t| !t.is_empty()) {
+            let pattern = format!("%{}%", like_escape(token));
+            qb.push(" AND (p.search_text LIKE ")
+                .push_bind(pattern.clone())
+                .push(" ESCAPE '\\' OR EXISTS (SELECT 1 FROM product_barcodes pb WHERE pb.product_id = p.id AND pb.barcode LIKE ")
+                .push_bind(pattern)
+                .push(" ESCAPE '\\'))");
+        }
+    }
+}
+
+/// عمود/اتجاه الترتيب المسموح بيهم فقط (قائمة بيضاء، لتفادي حقن SQL لأن
+/// الترتيب يُبنى كنص مباشر في الاستعلام).
+fn sort_expr(sort: Option<&str>) -> &'static str {
+    match sort.unwrap_or("name") {
+        "stock" => STOCK_EXPR,
+        "sale_price" => "p.sale_price",
+        "purchase_price" => "p.purchase_price",
+        _ => "p.name_ar",
+    }
+}
+
 pub async fn list(pool: &SqlitePool, f: &ProductFilter) -> Result<Vec<ProductListItem>, AppError> {
     let mut qb: QueryBuilder<Sqlite> = QueryBuilder::new(
         "SELECT p.id, p.sku, p.name_ar, p.name_en, c.name_ar AS category_name, b.name_ar AS brand_name, \
@@ -28,31 +79,21 @@ pub async fn list(pool: &SqlitePool, f: &ProductFilter) -> Result<Vec<ProductLis
          LEFT JOIN brands b ON b.id = p.brand_id \
          WHERE 1 = 1",
     );
-    if !f.include_archived {
-        qb.push(" AND p.archived_at IS NULL");
-    }
-    if let Some(c) = &f.category_id {
-        qb.push(" AND p.category_id = ").push_bind(c.clone());
-    }
-    if let Some(b) = &f.brand_id {
-        qb.push(" AND p.brand_id = ").push_bind(b.clone());
-    }
-    if let Some(q) = &f.query {
-        // كل كلمة يجب أن توجد في الاسم/SKU (بعد التطبيع) أو في باركود المنتج
-        for token in normalize(q).split(' ').filter(|t| !t.is_empty()) {
-            let pattern = format!("%{}%", like_escape(token));
-            qb.push(" AND (p.search_text LIKE ")
-                .push_bind(pattern.clone())
-                .push(" ESCAPE '\\' OR EXISTS (SELECT 1 FROM product_barcodes pb WHERE pb.product_id = p.id AND pb.barcode LIKE ")
-                .push_bind(pattern)
-                .push(" ESCAPE '\\'))");
-        }
-    }
-    qb.push(" ORDER BY p.name_ar LIMIT ")
+    push_filters(&mut qb, f);
+    qb.push(" ORDER BY ").push(sort_expr(f.sort.as_deref())).push(if f.sort_desc { " DESC" } else { " ASC" });
+    qb.push(", p.name_ar LIMIT ")
         .push_bind(f.limit.unwrap_or(200).clamp(1, 500))
         .push(" OFFSET ")
         .push_bind(f.offset.unwrap_or(0).max(0));
     Ok(qb.build_query_as::<ProductListItem>().fetch_all(pool).await?)
+}
+
+/// عدد المنتجات المطابقة لنفس فلتر `list` (بدون limit/offset)، لعرض عدد
+/// الصفحات في الواجهة.
+pub async fn count(pool: &SqlitePool, f: &ProductFilter) -> Result<i64, AppError> {
+    let mut qb: QueryBuilder<Sqlite> = QueryBuilder::new("SELECT COUNT(*) FROM products p WHERE 1 = 1");
+    push_filters(&mut qb, f);
+    Ok(qb.build_query_scalar::<i64>().fetch_one(pool).await?)
 }
 
 #[derive(sqlx::FromRow)]

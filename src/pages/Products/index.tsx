@@ -1,6 +1,7 @@
 import { Archive, ArchiveRestore, Boxes, Pencil, Plus, Search } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
+import { useConfirm } from "../../components/ConfirmProvider";
 import PageHeader from "../../components/PageHeader";
 import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
 import IconBtn, { IconBtnRow } from "../../components/IconBtn";
@@ -9,6 +10,7 @@ import {
   api,
   type BusinessProfile,
   type LookupItem,
+  type ProductFilter,
   type ProductListItem,
   type Unit,
 } from "../../services/api";
@@ -18,10 +20,14 @@ import ProductForm from "./ProductForm";
 import OpeningStock from "./OpeningStock";
 import StockDialog from "./StockDialog";
 
+const PAGE_SIZE = 50;
+
 export default function ProductsPage() {
   const profileCode = useSettingsStore((s) => s.settings.business_profile_code);
   const canSeeCost = useAuthStore((s) => s.session?.permissions.includes("view_cost") ?? false);
+  const confirm = useConfirm();
   const [products, setProducts] = useState<ProductListItem[]>([]);
+  const [total, setTotal] = useState(0);
   const [categories, setCategories] = useState<LookupItem[]>([]);
   const [brands, setBrands] = useState<LookupItem[]>([]);
   const [units, setUnits] = useState<Unit[]>([]);
@@ -30,6 +36,12 @@ export default function ProductsPage() {
   const [categoryId, setCategoryId] = useState("");
   const [brandId, setBrandId] = useState("");
   const [showArchived, setShowArchived] = useState(false);
+  const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [outOfStockOnly, setOutOfStockOnly] = useState(false);
+  const [noBarcodeOnly, setNoBarcodeOnly] = useState(false);
+  const [sort, setSort] = useState<NonNullable<ProductFilter["sort"]>>("name");
+  const [sortDesc, setSortDesc] = useState(false);
+  const [page, setPage] = useState(0);
   const [editing, setEditing] = useState<{ id: string | null } | null>(null);
   const [openingStock, setOpeningStock] = useState(false);
   const [stockFor, setStockFor] = useState<ProductListItem | null>(null);
@@ -47,20 +59,33 @@ export default function ProductsPage() {
   }, []);
   useEffect(loadRefs, [loadRefs]);
 
+  const filter = useCallback(
+    (): ProductFilter => ({
+      query: query.trim() || undefined,
+      categoryId: categoryId || undefined,
+      brandId: brandId || undefined,
+      includeArchived: showArchived,
+      lowStockOnly: lowStockOnly || undefined,
+      outOfStockOnly: outOfStockOnly || undefined,
+      noBarcodeOnly: noBarcodeOnly || undefined,
+      sort,
+      sortDesc,
+      limit: PAGE_SIZE,
+      offset: page * PAGE_SIZE,
+    }),
+    [query, categoryId, brandId, showArchived, lowStockOnly, outOfStockOnly, noBarcodeOnly, sort, sortDesc, page],
+  );
+
   const loadProducts = useCallback(() => {
-    api
-      .listProducts({
-        query: query.trim() || undefined,
-        categoryId: categoryId || undefined,
-        brandId: brandId || undefined,
-        includeArchived: showArchived,
-      })
-      .then((r) => {
+    const f = filter();
+    Promise.all([api.listProducts(f), api.listProductsCount(f)])
+      .then(([r, c]) => {
         setProducts(r);
+        setTotal(c);
         setError(null);
       })
       .catch((e) => setError(String(e)));
-  }, [query, categoryId, brandId, showArchived]);
+  }, [filter]);
 
   // بحث فوري مع تأخير بسيط لتخفيف الاستعلامات أثناء الكتابة
   useEffect(() => {
@@ -68,7 +93,16 @@ export default function ProductsPage() {
     return () => clearTimeout(t);
   }, [loadProducts]);
 
+  // أي تغيير في الفلاتر أو الترتيب يرجّع لأول صفحة، غير تغيير الصفحة نفسها
+  useEffect(() => {
+    setPage(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, categoryId, brandId, showArchived, lowStockOnly, outOfStockOnly, noBarcodeOnly, sort, sortDesc]);
+
   async function toggleArchive(p: ProductListItem) {
+    if (!p.archived && !(await confirm(`أرشفة "${p.nameAr}"؟ يقدر يترجع لاحقًا من "عرض المؤرشف".`, { confirmLabel: "أرشفة" }))) {
+      return;
+    }
     try {
       await api.setProductArchived(p.id, !p.archived);
       loadProducts();
@@ -76,6 +110,8 @@ export default function ProductsPage() {
       setError(String(e));
     }
   }
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const profile = profiles.find((p) => p.code === profileCode) ?? null;
 
@@ -108,9 +144,35 @@ export default function ProductsPage() {
           <option value="">كل الماركات</option>
           {brands.map((b) => <option key={b.id} value={b.id}>{b.nameAr}</option>)}
         </select>
+        <select
+          className={`${inputClass} w-40`}
+          value={sort}
+          onChange={(e) => setSort(e.target.value as NonNullable<ProductFilter["sort"]>)}
+          aria-label="الترتيب"
+        >
+          <option value="name">ترتيب: الاسم</option>
+          <option value="stock">ترتيب: الرصيد</option>
+          <option value="sale_price">ترتيب: سعر البيع</option>
+          <option value="purchase_price">ترتيب: سعر الشراء</option>
+        </select>
+        <button type="button" className={btnGhost} onClick={() => setSortDesc((d) => !d)} title="اتجاه الترتيب">
+          {sortDesc ? "تنازلي ↓" : "تصاعدي ↑"}
+        </button>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
           عرض المؤرشف
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={lowStockOnly} onChange={(e) => setLowStockOnly(e.target.checked)} />
+          رصيد منخفض فقط
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={outOfStockOnly} onChange={(e) => setOutOfStockOnly(e.target.checked)} />
+          نافد فقط
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={noBarcodeOnly} onChange={(e) => setNoBarcodeOnly(e.target.checked)} />
+          بدون باركود فقط
         </label>
       </div>
 
@@ -172,6 +234,16 @@ export default function ProductsPage() {
           </tbody>
         </table>
       </div>
+
+      {total > 0 && (
+        <div className="mt-3 flex items-center justify-between text-sm text-slate-500">
+          <span>{total} منتج — صفحة {page + 1} من {totalPages}</span>
+          <div className="flex gap-2">
+            <button className={btnGhost} disabled={page === 0} onClick={() => setPage((p) => p - 1)}>السابق</button>
+            <button className={btnGhost} disabled={page + 1 >= totalPages} onClick={() => setPage((p) => p + 1)}>التالي</button>
+          </div>
+        </div>
+      )}
 
       {openingStock && <OpeningStock onClose={() => setOpeningStock(false)} onDone={() => { setOpeningStock(false); loadProducts(); }} />}
       {stockFor && (

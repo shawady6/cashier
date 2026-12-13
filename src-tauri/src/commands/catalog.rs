@@ -48,6 +48,14 @@ pub async fn list_products(
     Ok(items)
 }
 
+/// عدد المنتجات المطابقة لنفس فلتر `list_products` (بدون limit/offset)، لعرض
+/// عدد الصفحات في الواجهة.
+#[tauri::command]
+pub async fn list_products_count(state: State<'_, AppState>, filter: ProductFilter) -> Result<i64, AppError> {
+    crate::commands::guard(&state, "list_products_count").await?;
+    products::count(&state.db, &filter).await
+}
+
 #[tauri::command]
 pub async fn get_product(state: State<'_, AppState>, id: String) -> Result<ProductDetail, AppError> {
     let actor = crate::commands::guard_actor(&state, "get_product").await?;

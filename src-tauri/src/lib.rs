@@ -84,6 +84,7 @@ pub fn run() {
             commands::list_units,
             commands::create_unit,
             commands::list_products,
+            commands::list_products_count,
             commands::get_product,
             commands::save_product,
             commands::preview_product_prices,

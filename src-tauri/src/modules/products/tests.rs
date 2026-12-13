@@ -308,6 +308,65 @@ async fn search_works_in_arabic_english_sku_and_barcode() {
 }
 
 #[tokio::test]
+async fn filters_for_low_stock_out_of_stock_and_no_barcode_work_and_match_the_count() {
+    let pool = memory_pool().await;
+    let mut low = input("منخفض");
+    low.min_stock_qty = "10".into();
+    let low_id = save(&pool, &low).await.unwrap();
+    sqlx::query("INSERT INTO stock_balances (id, product_id, variant_id, warehouse_id, qty_milli) VALUES ('sb1', ?1, NULL, 'c5e3a1b0-2d4f-4b6a-9c11-7a1e5d300001', 5000)")
+        .bind(&low_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let mut out = input("نافد");
+    out.min_stock_qty = "10".into();
+    let out_id = save(&pool, &out).await.unwrap();
+    sqlx::query("INSERT INTO stock_balances (id, product_id, variant_id, warehouse_id, qty_milli) VALUES ('sb2', ?1, NULL, 'c5e3a1b0-2d4f-4b6a-9c11-7a1e5d300001', 0)")
+        .bind(&out_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let mut ok = input("سليم");
+    ok.min_stock_qty = "10".into();
+    ok.barcodes = vec!["999111".into()];
+    let ok_id = save(&pool, &ok).await.unwrap();
+    sqlx::query("INSERT INTO stock_balances (id, product_id, variant_id, warehouse_id, qty_milli) VALUES ('sb3', ?1, NULL, 'c5e3a1b0-2d4f-4b6a-9c11-7a1e5d300001', 50000)")
+        .bind(&ok_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let low_f = ProductFilter { low_stock_only: true, ..Default::default() };
+    let rows = list(&pool, &low_f).await.unwrap();
+    assert_eq!(rows.iter().map(|r| r.id.clone()).collect::<Vec<_>>(), vec![low_id.clone()]);
+    assert_eq!(super::count(&pool, &low_f).await.unwrap(), 1);
+
+    let out_f = ProductFilter { out_of_stock_only: true, ..Default::default() };
+    assert_eq!(list(&pool, &out_f).await.unwrap().iter().map(|r| r.id.clone()).collect::<Vec<_>>(), vec![out_id.clone()]);
+    assert_eq!(super::count(&pool, &out_f).await.unwrap(), 1);
+
+    // "منخفض" و"نافد" من غير باركود فيظهروا، لكن "سليم" عنده باركود فما يظهرش
+    let no_bc_f = ProductFilter { no_barcode_only: true, ..Default::default() };
+    let mut no_bc_ids = list(&pool, &no_bc_f).await.unwrap().into_iter().map(|r| r.id).collect::<Vec<_>>();
+    no_bc_ids.sort();
+    let mut expected = vec![low_id.clone(), out_id.clone()];
+    expected.sort();
+    assert_eq!(no_bc_ids, expected);
+    assert!(!no_bc_ids.contains(&ok_id));
+    assert_eq!(super::count(&pool, &no_bc_f).await.unwrap(), no_bc_ids.len() as i64);
+
+    // الترتيب حسب الرصيد تصاعديًا: نافد (0) قبل منخفض (5) قبل سليم (50)
+    let by_stock = ProductFilter { sort: Some("stock".into()), ..Default::default() };
+    let ids = list(&pool, &by_stock).await.unwrap().into_iter().map(|r| r.id).collect::<Vec<_>>();
+    assert_eq!(ids, vec![out_id.clone(), low_id.clone(), ok_id.clone()]);
+    let by_stock_desc = ProductFilter { sort: Some("stock".into()), sort_desc: true, ..Default::default() };
+    let ids_desc = list(&pool, &by_stock_desc).await.unwrap().into_iter().map(|r| r.id).collect::<Vec<_>>();
+    assert_eq!(ids_desc, vec![ok_id, low_id, out_id]);
+}
+
+#[tokio::test]
 async fn archive_hides_product_and_can_restore() {
     let pool = memory_pool().await;
     let id = save(&pool, &input("منتج")).await.unwrap();
