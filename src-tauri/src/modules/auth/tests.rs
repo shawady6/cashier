@@ -96,6 +96,36 @@ async fn escalating_throttle_without_permanent_lock() {
 }
 
 #[tokio::test]
+async fn throttle_keeps_escalating_past_fifteen_minutes_and_applies_to_owner_too() {
+    // يثبت إن سلم التأخير لا يتجمّد عند 15 دقيقة للأبد، وإن حساب المالك
+    // بالذات غير مستثنى من التأخير (لا يوجد تمييز بالدور في check_throttle).
+    let pool = memory_pool().await;
+    owner(&pool).await;
+    let store = SessionStore::new();
+    let mut t = T0;
+    let mut last_wait = 0i64;
+    for round in 0..4 {
+        for _ in 0..5 {
+            assert!(login(&pool, &store, "owner", "bad", t).await.is_err());
+        }
+        let e = login(&pool, &store, "owner", "Strong-Pass-1", t + 1).await.unwrap_err().to_string();
+        let wait: i64 = e
+            .split("حاول بعد ")
+            .nth(1)
+            .and_then(|s| s.split(' ').next())
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(0);
+        if round > 0 {
+            assert!(wait > last_wait, "لازم التأخير يزيد مع كل مستوى، بدل ما يتجمّد");
+        }
+        last_wait = wait;
+        t += wait + 1; // ننتظر المدة كاملة قبل الدور الجاي
+    }
+    // بعد 4 جولات لازم نكون تخطينا السقف القديم (900 ثانية = 15 دقيقة)
+    assert!(last_wait > 900);
+}
+
+#[tokio::test]
 async fn idle_lock_and_unlock_keep_session() {
     let pool = memory_pool().await;
     owner(&pool).await;

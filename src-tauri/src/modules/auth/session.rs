@@ -80,7 +80,11 @@ impl SessionStore {
     }
 
     pub fn set_idle_minutes(&self, minutes: i64) {
-        self.idle_secs.store(minutes.clamp(0, 240) * 60, Ordering::Relaxed);
+        let clamped = minutes.clamp(0, 240);
+        if clamped != minutes {
+            tracing::warn!("قيمة الخمول {minutes} خارج النطاق المسموح (0..240)، تم تصحيحها إلى {clamped}");
+        }
+        self.idle_secs.store(clamped * 60, Ordering::Relaxed);
     }
 
     pub fn idle_minutes(&self) -> i64 {

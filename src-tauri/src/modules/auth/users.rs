@@ -11,7 +11,13 @@ use super::session::{Actor, SessionStore};
 use crate::app_core::error::AppError;
 use crate::app_core::text::ascii_digits;
 
-const DELAYS: [i64; 3] = [30, 120, 900];
+// سلم التأخير التصاعدي لمحاولات الدخول الفاشلة: 30 ثانية، دقيقتين، 15 دقيقة،
+// ساعة، ثم 4 ساعات لأي محاولات متكررة بعد كده. قبل إضافة الدرجتين الأخيرتين
+// كان السقف 15 دقيقة للأبد مهما استمر المهاجم في المحاولة كل 15 دقيقة —
+// وده ضعيف بالذات على حساب المالك اللي صلاحياته كاملة. لا يوجد استثناء
+// للمالك من التأخير أصلًا (check_throttle/record_failure يعتمدان على اسم
+// المستخدم فقط بدون النظر للدور)، فتقوية السلم العام تقوي حمايته تلقائيًا.
+const DELAYS: [i64; 5] = [30, 120, 900, 3600, 14400];
 const BAD_LOGIN: &str = "اسم المستخدم أو الباسورد غير صحيح";
 pub(crate) const OWNER_ROLE: &str = "role-owner";
 
@@ -38,8 +44,21 @@ async fn setting_i64(pool: &SqlitePool, key: &str, default: i64) -> i64 {
         .unwrap_or(default)
 }
 
+/// نفس `setting_i64`، لكن بيسجّل تحذيرًا لو القيمة المخزّنة طلعت خارج النطاق
+/// المسموح وتم تصحيحها بصمت (قد يحصل لو القاعدة عُدّلت يدويًا خارج الواجهة،
+/// لأن `settings::validate` أصلًا بيرفض القيم الخاطئة وقت الحفظ من الواجهة).
+/// التصحيح دفاع إضافي فقط؛ التحذير هنا عشان ما يفضلش صامت تمامًا لو حصل.
+async fn setting_i64_clamped(pool: &SqlitePool, key: &str, default: i64, min: i64, max: i64) -> i64 {
+    let raw = setting_i64(pool, key, default).await;
+    let clamped = raw.clamp(min, max);
+    if clamped != raw {
+        tracing::warn!("قيمة الإعداد {key} = {raw} خارج النطاق المسموح ({min}..{max})، تم تصحيحها إلى {clamped}");
+    }
+    clamped
+}
+
 pub async fn min_password_len(pool: &SqlitePool) -> usize {
-    setting_i64(pool, "sec_min_password", 8).await.clamp(6, 32) as usize
+    setting_i64_clamped(pool, "sec_min_password", 8, 6, 32).await as usize
 }
 
 /// يطبّق إعداد القفل التلقائي من قاعدة البيانات على الجلسة.
@@ -63,7 +82,7 @@ async fn check_throttle(pool: &SqlitePool, name: &str, now: i64) -> Result<(), A
 }
 
 async fn record_failure(pool: &SqlitePool, name: &str, now: i64) -> Result<(), AppError> {
-    let max = setting_i64(pool, "sec_max_attempts", 5).await.clamp(3, 10);
+    let max = setting_i64_clamped(pool, "sec_max_attempts", 5, 3, 10).await;
     let (attempts, level): (i64, i64) = sqlx::query_as("SELECT attempts, level FROM login_throttle WHERE username = ?1")
         .bind(name)
         .fetch_optional(pool)
