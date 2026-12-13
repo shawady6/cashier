@@ -138,6 +138,15 @@ pub async fn bulk_adjust_sale_price(
     products::bulk_adjust_sale_price(&state.db, &input).await
 }
 
+/// استيراد منتجات من ملف CSV (إنشاء منتجات جديدة فقط، بدون تعديل على
+/// منتجات موجودة — راجع التوثيق في modules::products::import).
+#[tauri::command]
+pub async fn import_products_csv(state: State<'_, AppState>, path: String) -> Result<products::ImportReport, AppError> {
+    crate::commands::guard(&state, "import_products_csv").await?;
+    const PIECE_UNIT: &str = "b4d2e2e3-7c1f-4a7b-8e45-2e7b9e1a0001";
+    products::import_csv(&state.db, &path, PIECE_UNIT).await
+}
+
 #[tauri::command]
 pub async fn find_product_by_barcode(
     state: State<'_, AppState>,

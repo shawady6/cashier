@@ -96,6 +96,8 @@ pub const COMMAND_POLICY: &[(&str, Rule)] = &[
     ("preview_product_prices", Rule::Perm("catalog")),
     ("set_product_archived", Rule::Perm("catalog")),
     ("bulk_adjust_sale_price", Rule::Perm("catalog")),
+    ("pick_csv_file", Rule::Perm("catalog")),
+    ("import_products_csv", Rule::Perm("catalog")),
     ("find_product_by_barcode", Rule::Login),
     ("set_product_image", Rule::Perm("catalog")),
     ("remove_product_image", Rule::Perm("catalog")),

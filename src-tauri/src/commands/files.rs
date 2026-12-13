@@ -71,6 +71,22 @@ pub async fn pick_backup_file(state: State<'_, AppState>, app: AppHandle) -> Res
     .map_err(|e| AppError::Internal(e.to_string()))
 }
 
+/// نافذة اختيار ملف CSV لاستيراد منتجات منه. المسار المختار يُفحص عند الاستخدام.
+#[tauri::command]
+pub async fn pick_csv_file(state: State<'_, AppState>, app: AppHandle) -> Result<Option<String>, AppError> {
+    crate::commands::guard(&state, "pick_csv_file").await?;
+    tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .add_filter("CSV", &["csv"])
+            .blocking_pick_file()
+            .and_then(|p| p.into_path().ok())
+            .map(text)
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))
+}
+
 /// يفتح أحد مجلدات البرنامج المعروفة فقط في مستكشف ويندوز، وليس أي مسار.
 /// `root` و`backups` فيهم قاعدة البيانات الحيّة أو نسخها، فيحتاجوا صلاحية "backup"؛
 /// `reports` يحتاج صلاحية "reports" فقط — بدل ما أي مستخدم مسجّل يقدر يفتح مجلد

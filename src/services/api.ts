@@ -64,6 +64,17 @@ export interface ProductFilter {
   offset?: number;
 }
 
+export interface ImportRowError {
+  row: number;
+  message: string;
+}
+
+export interface ImportReport {
+  totalRows: number;
+  created: number;
+  errors: ImportRowError[];
+}
+
 export interface ProductListItem {
   id: string;
   sku: string | null;
@@ -581,6 +592,7 @@ export const api = {
   deleteBackup: (location: BackupLocation, fileName: string) => invoke<void>("delete_backup", { location, fileName }),
   restoreBackup: (location: BackupLocation, fileName: string) => invoke<BackupInfo>("restore_backup", { location, fileName }),
   pickBackupFile: () => invoke<string | null>("pick_backup_file"),
+  pickCsvFile: () => invoke<string | null>("pick_csv_file"),
   restoreExternalBackup: (path: string) => invoke<BackupInfo>("restore_external_backup", { path }),
   factoryReset: (confirmText: string, keepCatalog: boolean) => invoke<BackupInfo>("factory_reset", { confirmText, keepCatalog }),
   checkUpdate: () => invoke<UpdateInfo>("check_update"),
@@ -601,6 +613,7 @@ export const api = {
   setProductArchived: (id: string, archived: boolean) => invoke<void>("set_product_archived", { id, archived }),
   bulkAdjustSalePrice: (input: { ids: string[]; kind: "percent" | "amount"; increase: boolean; value: string }) =>
     invoke<number>("bulk_adjust_sale_price", { input }),
+  importProductsCsv: (path: string) => invoke<ImportReport>("import_products_csv", { path }),
   setProductImage: (id: string, dataBase64: string) => invoke<void>("set_product_image", { id, dataBase64 }),
   removeProductImage: (id: string) => invoke<void>("remove_product_image", { id }),
   getProductImage: (id: string) => invoke<string | null>("get_product_image", { id }),

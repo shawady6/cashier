@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, Boxes, Pencil, Plus, Search } from "lucide-react";
+import { Archive, ArchiveRestore, Boxes, FileUp, Pencil, Plus, Search } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
 import { useConfirm } from "../../components/ConfirmProvider";
@@ -17,6 +17,7 @@ import {
 import { useAuthStore } from "../../store/authStore";
 import { useSettingsStore } from "../../store/settingsStore";
 import BulkPriceDialog from "./BulkPriceDialog";
+import ImportCsvDialog from "./ImportCsvDialog";
 import ProductForm from "./ProductForm";
 import OpeningStock from "./OpeningStock";
 import StockDialog from "./StockDialog";
@@ -45,6 +46,7 @@ export default function ProductsPage() {
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [editing, setEditing] = useState<{ id: string | null } | null>(null);
   const [openingStock, setOpeningStock] = useState(false);
   const [stockFor, setStockFor] = useState<ProductListItem | null>(null);
@@ -127,6 +129,7 @@ export default function ProductsPage() {
           <Plus size={16} /> منتج جديد
         </button>
         <button className={btnGhost} onClick={() => setOpeningStock(true)} disabled={units.length === 0}><Boxes size={16} /> رصيد افتتاحي</button>
+        <button className={btnGhost} onClick={() => setImportOpen(true)}><FileUp size={16} /> استيراد CSV</button>
         {selected.size > 0 && (
           <button className={btnGhost} onClick={() => setBulkOpen(true)}>
             تعديل جماعي للسعر ({selected.size})
@@ -285,6 +288,12 @@ export default function ProductsPage() {
       )}
       {stockFor && (
         <StockDialog product={stockFor} onClose={() => setStockFor(null)} onDone={() => { setStockFor(null); loadProducts(); }} />
+      )}
+      {importOpen && (
+        <ImportCsvDialog
+          onClose={() => setImportOpen(false)}
+          onDone={() => { setImportOpen(false); loadProducts(); loadRefs(); }}
+        />
       )}
 
       {editing && (
