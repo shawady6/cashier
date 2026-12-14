@@ -1,6 +1,7 @@
 import { Archive, ArchiveRestore, Boxes, FileUp, Pencil, Plus, Search } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
+import Combobox from "../../components/Combobox";
 import { useConfirm } from "../../components/ConfirmProvider";
 import PageHeader from "../../components/PageHeader";
 import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
@@ -148,14 +149,26 @@ export default function ProductsPage() {
             aria-label="بحث في المنتجات"
           />
         </div>
-        <select className={`${inputClass} w-44`} value={categoryId} onChange={(e) => setCategoryId(e.target.value)} aria-label="التصنيف">
-          <option value="">كل التصنيفات</option>
-          {categories.map((c) => <option key={c.id} value={c.id}>{c.nameAr}</option>)}
-        </select>
-        <select className={`${inputClass} w-44`} value={brandId} onChange={(e) => setBrandId(e.target.value)} aria-label="الماركة">
-          <option value="">كل الماركات</option>
-          {brands.map((b) => <option key={b.id} value={b.id}>{b.nameAr}</option>)}
-        </select>
+        <div className="w-44">
+          <Combobox
+            className={`${inputClass} w-44`}
+            options={categories.map((c) => ({ id: c.id, label: c.nameAr }))}
+            value={categoryId}
+            onChange={setCategoryId}
+            emptyLabel="كل التصنيفات"
+            ariaLabel="التصنيف"
+          />
+        </div>
+        <div className="w-44">
+          <Combobox
+            className={`${inputClass} w-44`}
+            options={brands.map((b) => ({ id: b.id, label: b.nameAr }))}
+            value={brandId}
+            onChange={setBrandId}
+            emptyLabel="كل الماركات"
+            ariaLabel="الماركة"
+          />
+        </div>
         <select
           className={`${inputClass} w-40`}
           value={sort}

@@ -1,6 +1,7 @@
 import { Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import Alert from "../../components/Alert";
+import Combobox from "../../components/Combobox";
 import { useConfirm } from "../../components/ConfirmProvider";
 import ItemPicker from "../../components/ItemPicker";
 import Modal from "../../components/Modal";
@@ -221,12 +222,14 @@ export default function PurchaseEditor({
         {error && <Alert kind="error">{error}</Alert>}
         <div className="grid gap-3 sm:grid-cols-4">
           <label className="text-sm">المورد
-            <select className={`${inputClass} mt-1`} value={supplierId} onChange={(e) => { setSupplierId(e.target.value); setDirty(true); }}>
-              {suppliers.length === 0
-                ? <option value="">أضف موردًا أولًا</option>
-                : <option value="">— اختر المورد —</option>}
-              {suppliers.map((s) => <option key={s.id} value={s.id}>{s.nameAr}</option>)}
-            </select>
+            <div className="mt-1">
+              <Combobox
+                options={suppliers.map((s) => ({ id: s.id, label: s.nameAr }))}
+                value={supplierId}
+                onChange={(v) => { setSupplierId(v); setDirty(true); }}
+                emptyLabel={suppliers.length === 0 ? "أضف موردًا أولًا" : "— اختر المورد —"}
+              />
+            </div>
           </label>
           <label className="text-sm">المخزن
             <select className={`${inputClass} mt-1`} value={warehouseId} onChange={(e) => { setWarehouseId(e.target.value); setDirty(true); }}>

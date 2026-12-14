@@ -3,6 +3,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import Alert from "../../components/Alert";
+import Combobox from "../../components/Combobox";
 import { useConfirm } from "../../components/ConfirmProvider";
 import Modal from "../../components/Modal";
 import { btnGhost, btnPrimary, inputClass, selectOnFocus } from "../../components/ui";
@@ -300,20 +301,32 @@ export default function ProductForm({ productId, profile, categories, brands, un
             </select>
           </Field>
           <Field label="التصنيف">
-            <select className={inputClass} {...register("categoryId")}>
-              <option value="">بدون</option>
-              {categories.filter((c) => c.isActive).map((c) => (
-                <option key={c.id} value={c.id}>{c.nameAr}</option>
-              ))}
-            </select>
+            <Controller
+              name="categoryId"
+              control={control}
+              render={({ field }) => (
+                <Combobox
+                  options={categories.filter((c) => c.isActive).map((c) => ({ id: c.id, label: c.nameAr }))}
+                  value={field.value ?? ""}
+                  onChange={field.onChange}
+                  emptyLabel="بدون"
+                />
+              )}
+            />
           </Field>
           <Field label="الماركة">
-            <select className={inputClass} {...register("brandId")}>
-              <option value="">بدون</option>
-              {brands.filter((b) => b.isActive).map((b) => (
-                <option key={b.id} value={b.id}>{b.nameAr}</option>
-              ))}
-            </select>
+            <Controller
+              name="brandId"
+              control={control}
+              render={({ field }) => (
+                <Combobox
+                  options={brands.filter((b) => b.isActive).map((b) => ({ id: b.id, label: b.nameAr }))}
+                  value={field.value ?? ""}
+                  onChange={field.onChange}
+                  emptyLabel="بدون"
+                />
+              )}
+            />
           </Field>
         </div>
       </section>

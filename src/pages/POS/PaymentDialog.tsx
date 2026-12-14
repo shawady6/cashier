@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import Alert from "../../components/Alert";
+import Combobox from "../../components/Combobox";
 import Modal from "../../components/Modal";
+import QuickAddCustomerDialog from "../../components/QuickAddCustomerDialog";
 import { btnGhost, btnPrimary, inputClass, selectOnFocus } from "../../components/ui";
 import { formatMoney, minorToInput } from "../../lib/format";
 import ApprovalDialog from "../../components/ApprovalDialog";
@@ -31,6 +33,7 @@ export default function PaymentDialog({
   const [needApproval, setNeedApproval] = useState<string | null>(null);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [customerId, setCustomerId] = useState("");
+  const [quickAddCustomer, setQuickAddCustomer] = useState(false);
   const requestId = useRef(crypto.randomUUID());
   const seq = useRef(0);
 
@@ -39,8 +42,11 @@ export default function PaymentDialog({
     ...(card.trim() ? [{ method: "card" as const, amount: card }] : []),
   ];
 
+  function loadCustomers() {
+    return api.listCustomers().then((c) => setCustomers(c.filter((x) => x.isActive))).catch(() => undefined);
+  }
   useEffect(() => {
-    api.listCustomers().then((c) => setCustomers(c.filter((x) => x.isActive))).catch(() => undefined);
+    void loadCustomers();
   }, []);
 
   useEffect(() => {
@@ -110,10 +116,15 @@ export default function PaymentDialog({
         </div>
         <label className="block text-sm">
           العميل {credit ? "(مطلوب للبيع الآجل)" : "(اختياري)"}
-          <select className={`${inputClass} mt-1`} value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
-            <option value="">بدون عميل</option>
-            {customers.map((c) => <option key={c.id} value={c.id}>{c.nameAr}</option>)}
-          </select>
+          <div className="mt-1">
+            <Combobox
+              options={customers.map((c) => ({ id: c.id, label: c.nameAr }))}
+              value={customerId}
+              onChange={setCustomerId}
+              emptyLabel="بدون عميل"
+              extraAction={{ label: "+ إضافة عميل جديد", onClick: () => setQuickAddCustomer(true) }}
+            />
+          </div>
         </label>
         {chosen && (
           <p className="text-xs text-slate-500">
@@ -131,6 +142,12 @@ export default function PaymentDialog({
       </form>
     </Modal>
     {needApproval && <ApprovalDialog message={needApproval} onClose={() => setNeedApproval(null)} onApprove={(a) => confirm(a)} />}
+    {quickAddCustomer && (
+      <QuickAddCustomerDialog
+        onClose={() => setQuickAddCustomer(false)}
+        onDone={(c) => { setQuickAddCustomer(false); setCustomerId(c.id); void loadCustomers(); }}
+      />
+    )}
     </>
   );
 }
