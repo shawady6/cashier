@@ -8,12 +8,22 @@ pub mod database;
 pub mod modules;
 
 use app_core::state::AppState;
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
+        // ما نسمحش بغلق التطبيق مباشرة لما يضغط المستخدم على X: نمنع الإغلاق
+        // الافتراضي ونبعت حدث للواجهة عشان تعرض نافذة تأكيد. لو المستخدم أكّد،
+        // الواجهة بتستدعي أمر `confirm_exit` اللي بيقفل التطبيق فعليًا من الباك إند
+        // (بدل ما نحاول نقفل الشباك تاني من الواجهة ونعمل حلقة لا نهائية).
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.emit("close-requested", ());
+            }
+        })
         .setup(|app| {
             // قاعدة البيانات في مجلد بيانات التطبيق، وليس في مجلد التثبيت.
             let data_dir = app.path().app_data_dir()?;
@@ -73,6 +83,7 @@ pub fn run() {
             commands::delete_role,
             commands::list_audit,
             commands::get_app_info,
+            commands::confirm_exit,
             commands::get_db_health,
             commands::get_settings,
             commands::get_public_settings,

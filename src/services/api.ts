@@ -578,6 +578,7 @@ export interface AuditFilter { from?: string; to?: string; userId?: string; even
 /** كل الحسابات والتحقق في Rust. هذه الطبقة مجرد جسر للأوامر. */
 export const api = {
   getAppInfo: () => invoke<AppInfo>("get_app_info"),
+  confirmExit: () => invoke<void>("confirm_exit"),
   getDbHealth: () => invoke<DbHealth>("get_db_health"),
   getSettings: () => invoke<Record<string, string>>("get_settings"),
   /** نسخة مصغّرة (الوضع الداكن/الفاتح فقط) متاحة قبل تسجيل الدخول، لرسم شاشة الدخول بالمظهر الصحيح. */

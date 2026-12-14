@@ -1,6 +1,9 @@
+import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
+import { useConfirm } from "../components/ConfirmProvider";
 import MainLayout from "../layouts/MainLayout";
+import { api } from "../services/api";
 import CategoriesPage from "../pages/Categories";
 import CustomersPage from "../pages/Customers";
 import Dashboard from "../pages/Dashboard";
@@ -30,6 +33,23 @@ export default function App() {
   const load = useSettingsStore((s) => s.load);
   const loadPublic = useSettingsStore((s) => s.loadPublic);
   const session = useAuthStore((s) => s.session);
+  const confirm = useConfirm();
+
+  // الضغط على X (زرار إغلاق الشباك) ما يقفلش البرنامج على طول: الباك إند بيمنع
+  // الإغلاق الافتراضي ويبعت الحدث ده، وهنا بنعرض نافذة تأكيد، ولو المستخدم أكّد
+  // بنستدعي confirm_exit اللي بيقفل التطبيق فعليًا من الباك إند.
+  useEffect(() => {
+    const unlisten = listen("close-requested", () => {
+      void (async () => {
+        if (await confirm("هل تريد الخروج من البرنامج؟", { confirmLabel: "خروج", danger: true })) {
+          await api.confirmExit();
+        }
+      })();
+    });
+    return () => {
+      void unlisten.then((f) => f());
+    };
+  }, [confirm]);
 
   // قبل الدخول: مظهر عام بس (الوضع الداكن/الفاتح) لرسم شاشة الدخول. بعد الدخول:
   // كل الإعدادات (get_settings بقى يتطلب جلسة، راجع إصلاحات الأمان في المراجعة).

@@ -51,6 +51,7 @@ pub enum Rule {
 pub const COMMAND_POLICY: &[(&str, Rule)] = &[
     // النظام
     ("get_app_info", Rule::Open),
+    ("confirm_exit", Rule::Open),
     ("get_db_health", Rule::Login),
     // إعدادات المتجر كاملة (ضريبة، طابعة، مسارات نسخ احتياطي...) لا تُعرض إلا بعد الدخول.
     ("get_settings", Rule::Login),

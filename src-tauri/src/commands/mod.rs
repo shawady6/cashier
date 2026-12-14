@@ -60,6 +60,16 @@ pub struct DbHealth {
     pub applied_migrations: i64,
 }
 
+/// المستخدم أكّد الخروج من نافذة التأكيد في الواجهة (بعد ما ضغط X ومنعنا الإغلاق
+/// الافتراضي في `lib.rs`). هنا بس بنقفل التطبيق فعليًا — أمر مفتوح لأن أي حد (حتى
+/// في شاشة الدخول) لازم يقدر يقفل البرنامج.
+#[tauri::command]
+pub async fn confirm_exit(state: State<'_, AppState>, app: tauri::AppHandle) -> Result<(), AppError> {
+    crate::commands::guard(&state, "confirm_exit").await?;
+    app.exit(0);
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn get_app_info(state: State<'_, AppState>) -> Result<AppInfo, AppError> {
     crate::commands::guard(&state, "get_app_info").await?;

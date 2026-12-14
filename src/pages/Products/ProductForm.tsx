@@ -69,6 +69,10 @@ export default function ProductForm({ productId, profile, categories, brands, un
   const [imageRemoved, setImageRemoved] = useState(false);
 
   const [editPiece, setEditPiece] = useState(false);
+  // زي editPiece بالظبط بس لتكلفة الشراء: لما يكون للمنتج وحدة كبيرة وسعر شرائها
+  // مُدخَل، سعر شراء القطعة يتحسب تلقائيًا (سعر الوحدة الكبيرة ÷ عدد القطع فيها)
+  // بدل ما يكون حقل إدخال منفصل ممكن يتعارض مع القيمة المشتقة.
+  const [editCost, setEditCost] = useState(false);
   const [preview, setPreview] = useState<PricePreview | null>(null);
   const baseUnitId = watch("baseUnitId");
   const baseUnit = units.find((u) => u.id === baseUnitId);
@@ -126,6 +130,7 @@ export default function ProductForm({ productId, profile, categories, brands, un
           })),
         });
         setEditPiece(p.priceSource === "manual");
+        setEditCost(!(p.units.length > 0 && p.units[0].purchasePriceMinor != null));
         if (p.hasImage) setImage(await api.getProductImage(productId));
       } catch (e) {
         setError(String(e));
@@ -148,7 +153,7 @@ export default function ProductForm({ productId, profile, categories, brands, un
       categoryId: v.categoryId || null,
       brandId: v.brandId || null,
       baseUnitId: v.baseUnitId,
-      purchasePrice: v.purchasePrice,
+      purchasePrice: editCost || v.units.length === 0 ? v.purchasePrice : "",
       salePrice: editPiece || v.units.length === 0 ? v.salePrice : "",
       marginPercent: v.marginPercent || null,
       buyInBase: v.buyInBase,
@@ -174,6 +179,7 @@ export default function ProductForm({ productId, profile, categories, brands, un
         setPendingImage(null);
         setImageRemoved(false);
         setEditPiece(false);
+        setEditCost(false);
         setPreview(null);
         onSavedKeepOpen();
         setFocus("nameAr");
@@ -234,12 +240,15 @@ export default function ProductForm({ productId, profile, categories, brands, un
       extraUnits.append({ unitId: units.find((u) => u.id !== baseUnitId && u.code === "carton")?.id ?? "", factor: "12", isPurchaseUnit: true, isSaleUnit: true, salePrice: "", purchasePrice: "", barcode: "" });
       setValue("defaultBuyBig", true, { shouldDirty: true });
       setValue("defaultSellBig", false, { shouldDirty: true });
+      setEditCost(false);
+      setValue("purchasePrice", "", { shouldDirty: true });
     } else {
       extraUnits.remove(0);
       setValue("buyInBase", true);
       setValue("sellInBase", true);
       setValue("defaultBuyBig", false);
       setValue("defaultSellBig", false);
+      setEditCost(true);
     }
   }
   const money = (v: number | null | undefined) => (v == null ? "—" : formatMoney(v));
@@ -385,11 +394,34 @@ export default function ProductForm({ productId, profile, categories, brands, un
           )}
           {(!hasBig || buyInBase) && (
             <Field label={`سعر شراء ${baseName}`} error={errors.purchasePrice?.message}>
-              <input inputMode="decimal" className={inputClass} {...register("purchasePrice")} onFocus={selectOnFocus} />
-              {!pieceCost?.trim() && (
-                <span className="mt-1 block text-xs text-amber-600 dark:text-amber-400">
-                  فاضي — هيتحسب الربح بتكلفة صفر لحد ما تسجّل أول عملية شراء فعلية
-                </span>
+              {!hasBig || editCost ? (
+                <>
+                  <input inputMode="decimal" className={inputClass} {...register("purchasePrice")} onFocus={selectOnFocus} />
+                  {!hasBig && !pieceCost?.trim() && (
+                    <span className="mt-1 block text-xs text-amber-600 dark:text-amber-400">
+                      فاضي — هيتحسب الربح بتكلفة صفر لحد ما تسجّل أول عملية شراء فعلية
+                    </span>
+                  )}
+                  {hasBig && (
+                    <button
+                      type="button"
+                      className="mt-1 block text-xs text-sky-700 underline dark:text-sky-300"
+                      onClick={() => { setEditCost(false); setValue("purchasePrice", "", { shouldDirty: true }); }}
+                    >
+                      حساب تلقائي من سعر {bigName}
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div className={`${inputClass} flex items-center justify-between bg-slate-50 dark:bg-slate-900/40`}>
+                    <strong>{money(preview?.pieceCost)}</strong>
+                    <button type="button" className="text-xs text-sky-700 underline dark:text-sky-300" onClick={() => setEditCost(true)}>تعديل</button>
+                  </div>
+                  <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
+                    يُحسب تلقائيًا = سعر {bigName} ÷ عدد {baseName} فيها
+                  </span>
+                </>
               )}
             </Field>
           )}
