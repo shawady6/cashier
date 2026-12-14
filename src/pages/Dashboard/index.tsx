@@ -40,7 +40,20 @@ const empty: Data = { today: null, yesterday: null, week: null, top: [], pnl: nu
 /** كل قسم يُحمَّل مستقلًا: فشل قسم لا يُسقط الصفحة. الأرقام جاهزة من Rust، والواجهة تعرضها فقط. */
 export default function Dashboard() {
   const [d, setD] = useState<Data>(empty);
-  const [now] = useState(() => new Date());
+  // "now" ما يتجمدش على لحظة فتح الصفحة: لو الكاشير سايب اللوحة مفتوحة من يوم
+  // لليوم اللي بعده، أو رجع للتاب بعد غيبة طويلة، لازم "اليوم" يتحدّث تلقائيًا
+  // بدل ما يفضل مثبت على التاريخ القديم.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const refresh = () => setNow(new Date());
+    const onVisible = () => { if (document.visibilityState === "visible") refresh(); };
+    const interval = window.setInterval(refresh, 5 * 60 * 1000);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
   const perms = useAuthStore((s) => s.session?.permissions ?? []);
   const has = (p: string) => perms.includes(p);
   // لوحة الكاشير مبسّطة: الأقسام اللي محتاجة صلاحية مش موجودة عنده متتحملش أصلًا
