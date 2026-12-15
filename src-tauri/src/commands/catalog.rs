@@ -75,7 +75,8 @@ pub async fn get_product(state: State<'_, AppState>, id: String) -> Result<Produ
 #[tauri::command]
 pub async fn preview_product_prices(state: State<'_, AppState>, input: products::validate::PricePreviewInput) -> Result<products::validate::PricePreview, AppError> {
     crate::commands::guard(&state, "preview_product_prices").await?;
-    Ok(products::validate::preview_prices(&input))
+    let rounding_minor = products::repo::effective_rounding_minor(&state.db, input.price_rounding.as_deref()).await?;
+    Ok(products::validate::preview_prices(&input, rounding_minor))
 }
 
 #[tauri::command]

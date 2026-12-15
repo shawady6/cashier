@@ -44,6 +44,7 @@ pub const ALLOWED_KEYS: &[&str] = &[
     "sec_pin_enabled",
     "sec_manager_override",
     "qty_discounts_enabled",
+    "price_rounding_default",
 ];
 
 #[derive(Debug, Serialize, sqlx::FromRow)]
@@ -231,6 +232,11 @@ async fn validate(pool: &SqlitePool, key: &str, value: &str) -> Result<(), AppEr
                 return Err(bad("قناة التحديث غير مدعومة"));
             }
         }
+        "price_rounding_default" => {
+            if !["none", "100", "50", "25"].contains(&value) {
+                return Err(bad("طريقة التقريب غير مدعومة"));
+            }
+        }
         "printer_mode" => {
             if !["browser", "thermal"].contains(&value) {
                 return Err(bad("وضع الطباعة غير مدعوم"));
@@ -331,6 +337,7 @@ mod tests {
             .filter(|k| {
                 !["backup_", "printer_", "print_", "drawer_", "scanner_", "update_"].iter().any(|p| k.starts_with(p))
                     && **k != "default_payment_method"
+                    && **k != "price_rounding_default"
             })
             .count();
         assert_eq!(s.len(), seeded);

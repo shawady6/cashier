@@ -9,7 +9,7 @@ use crate::app_core::quantity::parse_qty;
 use crate::app_core::text::normalize;
 
 use super::model::{BulkPriceAdjustInput, ProductInput};
-use super::validate::{err, parse, Parsed};
+use super::validate::{err, parse, rounding_value_to_minor, Parsed};
 
 type Tx<'a> = Transaction<'a, Sqlite>;
 
@@ -49,8 +49,25 @@ async fn sku_taken(tx: &mut Tx<'_>, sku: &str, own_product: &str) -> Result<bool
     Ok(r.is_some())
 }
 
+/// القيمة الفعلية لتقريب السعر: تجاوز المنتج (override) إن وُجد، وإلا الإعداد
+/// العام price_rounding_default، وإلا "none" (بدون تقريب) لو الإعداد مش موجود أصلًا.
+pub async fn effective_rounding_minor(pool: &SqlitePool, product_override: Option<&str>) -> Result<i64, AppError> {
+    let value = match product_override.map(str::trim) {
+        Some(v) if !v.is_empty() => v.to_string(),
+        _ => {
+            let row: Option<(String,)> =
+                sqlx::query_as("SELECT setting_value FROM settings WHERE setting_key = 'price_rounding_default'")
+                    .fetch_optional(pool)
+                    .await?;
+            row.map(|(v,)| v).unwrap_or_else(|| "none".into())
+        }
+    };
+    Ok(rounding_value_to_minor(&value))
+}
+
 pub async fn save(pool: &SqlitePool, input: &ProductInput) -> Result<String, AppError> {
-    let p = parse(input)?;
+    let rounding_minor = effective_rounding_minor(pool, input.price_rounding.as_deref()).await?;
+    let p = parse(input, rounding_minor)?;
     let flags = profile_flags(pool).await?;
 
     let mut tx = pool.begin().await?;
@@ -204,8 +221,8 @@ async fn save_in_tx(tx: &mut Tx<'_>, p: &Parsed<'_>, flags: &ProfileFlags) -> Re
         sqlx::query(
             "INSERT INTO products (id, sku, name_ar, name_en, search_text, category_id, brand_id, base_unit_id, \
              purchase_price, sale_price, min_stock_qty, is_weighted, track_expiry, is_active, \
-             buy_in_base, sell_in_base, default_buy_big, default_sell_big, price_source) \
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19)",
+             buy_in_base, sell_in_base, default_buy_big, default_sell_big, price_source, price_rounding) \
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20)",
         )
         .bind(&product_id)
         .bind(&p.sku)
@@ -226,6 +243,7 @@ async fn save_in_tx(tx: &mut Tx<'_>, p: &Parsed<'_>, flags: &ProfileFlags) -> Re
         .bind(src.default_buy_big)
         .bind(src.default_sell_big)
         .bind(p.price_source)
+        .bind(&p.price_rounding)
         .execute(&mut **tx)
         .await?;
     } else {
@@ -233,7 +251,7 @@ async fn save_in_tx(tx: &mut Tx<'_>, p: &Parsed<'_>, flags: &ProfileFlags) -> Re
             "UPDATE products SET sku=?2, name_ar=?3, name_en=?4, search_text=?5, category_id=?6, brand_id=?7, \
              base_unit_id=?8, purchase_price=?9, sale_price=?10, min_stock_qty=?11, is_weighted=?12, \
              track_expiry=?13, is_active=?14, buy_in_base=?15, sell_in_base=?16, default_buy_big=?17, \
-             default_sell_big=?18, price_source=?19, updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=?1",
+             default_sell_big=?18, price_source=?19, price_rounding=?20, updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=?1",
         )
         .bind(&product_id)
         .bind(&p.sku)
@@ -254,6 +272,7 @@ async fn save_in_tx(tx: &mut Tx<'_>, p: &Parsed<'_>, flags: &ProfileFlags) -> Re
         .bind(src.default_buy_big)
         .bind(src.default_sell_big)
         .bind(p.price_source)
+        .bind(&p.price_rounding)
         .execute(&mut **tx)
         .await?;
     }

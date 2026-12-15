@@ -193,6 +193,24 @@ export default function SettingsPage() {
           />
           تفعيل خصم الكمية (تدرّجات سعر حسب الكمية تُضبط من شاشة المنتج)
         </label>
+        <label className="flex flex-col gap-1 text-sm">
+          <span>تقريب السعر الافتراضي (للأسعار المحسوبة تلقائيًا من الهامش فقط، تقريب لأعلى دائمًا)</span>
+          <select
+            className={inputClass}
+            value={settings.price_rounding_default ?? "none"}
+            onChange={(e) =>
+              void save([["price_rounding_default", e.target.value]], "تم تحديث إعداد تقريب السعر")
+            }
+          >
+            <option value="none">بدون تقريب</option>
+            <option value="100">لأقرب جنيه</option>
+            <option value="50">لأقرب 50 قرش</option>
+            <option value="25">لأقرب 25 قرش</option>
+          </select>
+          <span className="text-xs text-slate-500 dark:text-slate-400">
+            يمكن تخصيص هذا الإعداد لمنتج معيّن من شاشة تعديل المنتج.
+          </span>
+        </label>
         <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"

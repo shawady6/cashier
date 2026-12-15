@@ -97,6 +97,7 @@ export default function ProductForm({ productId, profile, categories, brands, un
           purchasePrice: p.units.length > 0 && p.units[0].purchasePriceMinor != null ? "" : minorToInput(p.purchasePrice),
           salePrice: p.priceSource === "derived" ? "" : minorToInput(p.salePrice),
           marginPercent: "",
+          priceRounding: p.priceRounding ?? "",
           buyInBase: p.buyInBase,
           sellInBase: p.sellInBase,
           defaultBuyBig: p.defaultBuyBig,
@@ -157,6 +158,7 @@ export default function ProductForm({ productId, profile, categories, brands, un
       purchasePrice: editCost || v.units.length === 0 ? v.purchasePrice : "",
       salePrice: editPiece || v.units.length === 0 ? v.salePrice : "",
       marginPercent: v.marginPercent || null,
+      priceRounding: v.priceRounding || null,
       buyInBase: v.buyInBase,
       sellInBase: v.sellInBase,
       defaultBuyBig: v.units.length > 0 && v.defaultBuyBig,
@@ -203,6 +205,7 @@ export default function ProductForm({ productId, profile, categories, brands, un
   const pieceSale = watch("salePrice");
   const pieceCost = watch("purchasePrice");
   const margin = watch("marginPercent");
+  const priceRounding = watch("priceRounding");
   const big0 = bigUnits[0];
   const bigName = units.find((u) => u.id === big0?.unitId)?.nameAr ?? "الوحدة الكبيرة";
   const baseName = baseUnit?.nameAr ?? "قطعة";
@@ -217,12 +220,13 @@ export default function ProductForm({ productId, profile, categories, brands, un
           bigSale: hasBig ? big0.salePrice : undefined,
           bigPurchase: hasBig ? big0.purchasePrice : undefined,
           marginPercent: margin,
+          priceRounding: priceRounding || null,
         })
         .then(setPreview)
         .catch(() => setPreview(null));
     }, 200);
     return () => clearTimeout(t);
-  }, [hasBig, big0?.factor, big0?.salePrice, big0?.purchasePrice, pieceSale, pieceCost, margin, editPiece]);
+  }, [hasBig, big0?.factor, big0?.salePrice, big0?.purchasePrice, pieceSale, pieceCost, margin, priceRounding, editPiece]);
 
   function setBuy(base: boolean, big: boolean, defBig: boolean) {
     if (!base && !big) return;
@@ -442,6 +446,18 @@ export default function ProductForm({ productId, profile, categories, brands, un
             <input inputMode="decimal" className={inputClass} {...register("marginPercent")} onFocus={selectOnFocus} />
             <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
               لو اتملى، سعر البيع هيتحسب تلقائيًا = التكلفة + هذه النسبة (بدل إدخاله يدويًا)
+            </span>
+          </Field>
+          <Field label="تقريب السعر لهذا المنتج" error={errors.priceRounding?.message}>
+            <select className={inputClass} {...register("priceRounding")}>
+              <option value="">— استخدام الإعداد العام —</option>
+              <option value="none">بدون تقريب</option>
+              <option value="100">لأقرب جنيه</option>
+              <option value="50">لأقرب 50 قرش</option>
+              <option value="25">لأقرب 25 قرش</option>
+            </select>
+            <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
+              يطبّق فقط على السعر المحسوب تلقائيًا (من الهامش أو الوحدة الكبيرة)، ولا يغيّر سعرًا مُدخَلًا يدويًا
             </span>
           </Field>
         </div>

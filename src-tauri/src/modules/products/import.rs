@@ -192,6 +192,7 @@ pub async fn import_csv(pool: &SqlitePool, path: &str, default_unit_id: &str) ->
             units: vec![],
             qty_discounts: vec![],
             margin_percent: None,
+            price_rounding: None,
             buy_in_base: true,
             sell_in_base: true,
             default_buy_big: false,

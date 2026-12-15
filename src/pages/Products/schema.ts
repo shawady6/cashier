@@ -33,6 +33,8 @@ export const productSchema = z.object({
   purchasePrice: optionalNum("سعر الشراء"),
   salePrice: optionalNum("سعر بيع القطعة"),
   marginPercent: optionalNum("هامش الربح"),
+  /** "" = اتبع إعداد التقريب العام */
+  priceRounding: z.enum(["", "none", "100", "50", "25"]),
   buyInBase: z.boolean(),
   sellInBase: z.boolean(),
   defaultBuyBig: z.boolean(),
@@ -69,6 +71,7 @@ export const emptyProduct = (baseUnitId: string): ProductFormValues => ({
   purchasePrice: "",
   salePrice: "",
   marginPercent: "",
+  priceRounding: "",
   buyInBase: true,
   sellInBase: true,
   defaultBuyBig: false,

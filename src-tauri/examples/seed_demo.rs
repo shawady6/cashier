@@ -104,6 +104,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 purchase_price: p.purchase_price.into(),
                 sale_price: String::new(),
                 margin_percent: Some(p.margin_percent.into()),
+                price_rounding: None,
                 buy_in_base: false,
                 sell_in_base: true,
                 default_buy_big: true,

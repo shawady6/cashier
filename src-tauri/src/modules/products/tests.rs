@@ -27,6 +27,7 @@ fn input(name: &str) -> ProductInput {
         units: vec![],
         qty_discounts: vec![],
         margin_percent: None,
+        price_rounding: None,
         buy_in_base: true,
         sell_in_base: true,
         default_buy_big: false,
@@ -484,10 +485,81 @@ async fn sellable_search_hides_archived_and_expands_variants() {
 #[test]
 fn price_preview_matches_saving_rules_and_tolerates_bad_input() {
     use super::validate::{preview_prices, PricePreviewInput};
-    let p = preview_prices(&PricePreviewInput { factor: Some("12".into()), big_sale: Some("100".into()), big_purchase: Some("90".into()), ..Default::default() });
+    let p = preview_prices(&PricePreviewInput { factor: Some("12".into()), big_sale: Some("100".into()), big_purchase: Some("90".into()), ..Default::default() }, 0);
     assert_eq!((p.piece_price, p.piece_cost, p.big_sale, p.source.as_deref()), (Some(834), Some(750), Some(10_000), Some("derived")));
-    let m = preview_prices(&PricePreviewInput { factor: Some("12".into()), big_purchase: Some("90".into()), margin_percent: Some("15".into()), ..Default::default() });
+    let m = preview_prices(&PricePreviewInput { factor: Some("12".into()), big_purchase: Some("90".into()), margin_percent: Some("15".into()), ..Default::default() }, 0);
     assert_eq!((m.piece_price, m.big_sale), (Some(863), Some(10_350)));
-    let bad = preview_prices(&PricePreviewInput { factor: Some("abc".into()), big_sale: Some("x".into()), ..Default::default() });
+    let bad = preview_prices(&PricePreviewInput { factor: Some("abc".into()), big_sale: Some("x".into()), ..Default::default() }, 0);
     assert!(bad.piece_price.is_none());
+}
+
+#[tokio::test]
+async fn save_applies_global_price_rounding_default_and_product_override_takes_precedence() {
+    let pool = memory_pool().await;
+
+    // بدون إعداد تقريب عام: السعر المحسوب من الهامش يُحفظ كما هو (بدون تقريب).
+    let mut no_round = input("سلعة بدون تقريب");
+    no_round.purchase_price = "7.50".into();
+    no_round.sale_price = "".into();
+    no_round.margin_percent = Some("15".into());
+    let id0 = save(&pool, &no_round).await.unwrap();
+    assert_eq!(get(&pool, &id0).await.unwrap().sale_price, 863);
+
+    // الإعداد العام = تقريب لأقرب جنيه: المنتج التالي (بدون تجاوز خاص) يتبع الإعداد العام.
+    settings::set(&pool, "price_rounding_default", "100").await.unwrap();
+    let mut global_round = input("سلعة بالإعداد العام");
+    global_round.purchase_price = "7.50".into();
+    global_round.sale_price = "".into();
+    global_round.margin_percent = Some("15".into());
+    let id1 = save(&pool, &global_round).await.unwrap();
+    assert_eq!(get(&pool, &id1).await.unwrap().sale_price, 900);
+
+    // تجاوز خاص بالمنتج (price_rounding = "25") يتغلّب على الإعداد العام.
+    let mut overridden = input("سلعة بتجاوز خاص");
+    overridden.purchase_price = "7.50".into();
+    overridden.sale_price = "".into();
+    overridden.margin_percent = Some("15".into());
+    overridden.price_rounding = Some("25".into());
+    let id2 = save(&pool, &overridden).await.unwrap();
+    assert_eq!(get(&pool, &id2).await.unwrap().sale_price, 875);
+
+    // تجاوز خاص بالمنتج = "none" يلغي الإعداد العام لهذا المنتج فقط.
+    let mut none_override = input("سلعة بتجاوز بدون تقريب");
+    none_override.purchase_price = "7.50".into();
+    none_override.sale_price = "".into();
+    none_override.margin_percent = Some("15".into());
+    none_override.price_rounding = Some("none".into());
+    let id3 = save(&pool, &none_override).await.unwrap();
+    assert_eq!(get(&pool, &id3).await.unwrap().sale_price, 863);
+}
+
+#[test]
+fn price_rounding_applies_only_to_computed_prices_and_rounds_up() {
+    use super::validate::{preview_prices, PricePreviewInput};
+    // هامش فقط بدون وحدة كبيرة: تكلفة 7.50 ج (= 750 قرش) + 15% = 8.63 ج (863 قرش،
+    // تقريب رياضي لأعلى أصلاً). بتقريب لأقرب جنيه (100 قرش) يُفترض يطلع 900 (تقريب
+    // لأعلى مش لأقرب).
+    let m = preview_prices(&PricePreviewInput { piece_cost: Some("7.50".into()), margin_percent: Some("15".into()), ..Default::default() }, 100);
+    assert_eq!(m.piece_price, Some(900));
+
+    // بتقريب لأقرب 50 قرش: 863 تطلع 900 (المضاعف الأقرب لأعلى لـ50 هو 900).
+    let m50 = preview_prices(&PricePreviewInput { piece_cost: Some("7.50".into()), margin_percent: Some("15".into()), ..Default::default() }, 50);
+    assert_eq!(m50.piece_price, Some(900));
+
+    // بتقريب لأقرب 25 قرش: أقرب مضاعف لأعلى لـ863 هو 875.
+    let m25 = preview_prices(&PricePreviewInput { piece_cost: Some("7.50".into()), margin_percent: Some("15".into()), ..Default::default() }, 25);
+    assert_eq!(m25.piece_price, Some(875));
+
+    // سعر قطعة مُدخل يدويًا لا يُقرَّب أبدًا، حتى مع تفعيل التقريب.
+    let manual = preview_prices(&PricePreviewInput { piece_sale: Some("8.63".into()), ..Default::default() }, 100);
+    assert_eq!(manual.piece_price, Some(863));
+
+    // سعر وحدة كبيرة مُدخل يدويًا (حرفي) لا يُقرَّب، لكن سعر القطعة المحسوب منه يُقرَّب.
+    let big_literal = preview_prices(&PricePreviewInput { factor: Some("12".into()), big_sale: Some("100".into()), ..Default::default() }, 100);
+    assert_eq!(big_literal.big_sale, Some(10_000));
+    assert_eq!(big_literal.piece_price, Some(900)); // 10000/12 = 834 تقريبًا، يُقرَّب لأعلى لـ900
+
+    // بدون تقريب (0) يرجع نفس القيمة القديمة بدون تعديل.
+    let none = preview_prices(&PricePreviewInput { piece_cost: Some("7.50".into()), margin_percent: Some("15".into()), ..Default::default() }, 0);
+    assert_eq!(none.piece_price, Some(863));
 }

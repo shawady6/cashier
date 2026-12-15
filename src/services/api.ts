@@ -144,6 +144,8 @@ export interface ProductDetail {
   defaultBuyBig: boolean;
   defaultSellBig: boolean;
   priceSource: "manual" | "derived";
+  /** تجاوز إعداد تقريب السعر العام لهذا المنتج. null = اتبع الإعداد العام. */
+  priceRounding: "none" | "100" | "50" | "25" | null;
   isActive: boolean;
   archived: boolean;
   hasImage: boolean;
@@ -166,6 +168,8 @@ export interface ProductInput {
   purchasePrice: string;
   salePrice: string;
   marginPercent?: string | null;
+  /** تجاوز إعداد تقريب السعر العام لهذا المنتج. فارغ/null = اتبع الإعداد العام. */
+  priceRounding?: "none" | "100" | "50" | "25" | null;
   buyInBase: boolean;
   sellInBase: boolean;
   defaultBuyBig: boolean;
@@ -304,6 +308,7 @@ export interface PricePreviewInput {
   bigSale?: string;
   bigPurchase?: string;
   marginPercent?: string;
+  priceRounding?: "none" | "100" | "50" | "25" | null;
 }
 
 export interface PricePreview {

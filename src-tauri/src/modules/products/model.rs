@@ -24,6 +24,10 @@ pub struct ProductInput {
     /// هامش الربح % على التكلفة، يُستخدم لحساب سعر البيع الناقص فقط.
     #[serde(default)]
     pub margin_percent: Option<String>,
+    /// تجاوز إعداد تقريب السعر العام لهذا المنتج فقط: "none"|"100"|"50"|"25"، أو
+    /// فارغ/غير موجود = اتبع الإعداد العام price_rounding_default.
+    #[serde(default)]
+    pub price_rounding: Option<String>,
     #[serde(default = "yes")]
     pub buy_in_base: bool,
     #[serde(default = "yes")]
@@ -187,6 +191,8 @@ pub struct ProductDetail {
     pub default_buy_big: bool,
     pub default_sell_big: bool,
     pub price_source: String,
+    /// تجاوز إعداد تقريب السعر العام لهذا المنتج (NULL = اتبع الإعداد العام).
+    pub price_rounding: Option<String>,
     pub is_active: bool,
     pub archived: bool,
     pub has_image: bool,

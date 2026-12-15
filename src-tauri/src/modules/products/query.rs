@@ -115,6 +115,7 @@ struct ProductRow {
     default_buy_big: bool,
     default_sell_big: bool,
     price_source: String,
+    price_rounding: Option<String>,
     is_active: bool,
     archived: bool,
     has_image: bool,
@@ -124,7 +125,7 @@ pub async fn get(pool: &SqlitePool, id: &str) -> Result<ProductDetail, AppError>
     let row = sqlx::query_as::<_, ProductRow>(
         "SELECT id, sku, name_ar, name_en, category_id, brand_id, base_unit_id, purchase_price, sale_price, \
                 min_stock_qty, is_weighted, track_expiry, buy_in_base, sell_in_base, default_buy_big, default_sell_big, \
-                price_source, is_active, (archived_at IS NOT NULL) AS archived, \
+                price_source, price_rounding, is_active, (archived_at IS NOT NULL) AS archived, \
                 (image_path IS NOT NULL) AS has_image FROM products WHERE id = ?1",
     )
     .bind(id)
@@ -199,6 +200,7 @@ pub async fn get(pool: &SqlitePool, id: &str) -> Result<ProductDetail, AppError>
         default_buy_big: r.default_buy_big,
         default_sell_big: r.default_sell_big,
         price_source: r.price_source,
+        price_rounding: r.price_rounding,
         is_active: r.is_active,
         archived: r.archived,
         has_image: r.has_image,

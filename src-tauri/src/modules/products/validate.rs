@@ -76,6 +76,8 @@ pub struct Parsed<'a> {
     pub sale_price: i64,
     /// manual أو derived (محسوب من سعر الوحدة الكبيرة ويُعاد حسابه عند تغيّره)
     pub price_source: &'static str,
+    /// تجاوز تقريب السعر الخاص بهذا المنتج (مُتحقَّق منه ومُنظَّف؛ NULL = اتبع الإعداد العام)
+    pub price_rounding: Option<String>,
     pub barcodes: Vec<String>,
     pub variants: Vec<ParsedVariant<'a>>,
     pub units: Vec<ParsedUnit<'a>>,
@@ -104,35 +106,61 @@ pub struct Resolved {
     pub source: &'static str,
 }
 
+/// تحويل قيمة إعداد التقريب ("none"|"100"|"50"|"25") إلى حجم المضاعف بالقروش.
+/// أي قيمة غير معروفة (فارغة أو تالفة) تُعامل كـ "none" = بدون تقريب.
+pub fn rounding_value_to_minor(value: &str) -> i64 {
+    match value {
+        "100" => 100,
+        "50" => 50,
+        "25" => 25,
+        _ => 0,
+    }
+}
+
+/// تقريب لأعلى فقط لأقرب مضاعف لـ `rounding_minor` (بوحدة القرش). `rounding_minor <= 0`
+/// يعني بدون تقريب. يُستخدم فقط مع الأسعار المحسوبة تلقائيًا، لا يُطبَّق أبدًا على سعر
+/// مُدخل يدويًا (حرفيًا)، حتى لا يقل هامش الربح أبدًا بسبب التقريب.
+pub fn round_up_to(p: i64, rounding_minor: i64) -> i64 {
+    if rounding_minor <= 0 {
+        p
+    } else {
+        ((p + rounding_minor - 1) / rounding_minor) * rounding_minor
+    }
+}
+
 /// ترتيب مصادر الأسعار: سعر القطعة اليدوي ← سعر بيع الوحدة الكبيرة (÷ العدد) ← هامش الربح على التكلفة.
-/// الهامش يُستخدم فقط لملء سعر ناقص، ويُقرَّب دائمًا لأعلى.
+/// الهامش يُستخدم فقط لملء سعر ناقص، ويُقرَّب دائمًا لأعلى (رياضيًا)، ثم يُقرَّب لأعلى مرة
+/// أخرى حسب إعداد تقريب السعر (`rounding_minor`) إن وُجد. لا يُطبَّق أي تقريب على سعر
+/// مُدخل حرفيًا (`manual_piece`، أو سعر الوحدة الكبيرة الحرفي).
 pub fn resolve_prices(
     manual_piece: Option<i64>,
     big: Option<(i64, Option<i64>, Option<i64>)>, // (factor_micro, sale, purchase)
     margin_bp: Option<i64>,
     piece_cost: i64,
+    rounding_minor: i64,
 ) -> Option<Resolved> {
     let big_sale = match big {
         Some((_, Some(s), _)) => Some(s),
-        Some((_, None, Some(cost))) => {
-            margin_bp.map(|m| ceil_div(i128::from(cost) * i128::from(10_000 + m), 10_000) as i64)
-        }
+        Some((_, None, Some(cost))) => margin_bp.map(|m| {
+            round_up_to(ceil_div(i128::from(cost) * i128::from(10_000 + m), 10_000) as i64, rounding_minor)
+        }),
         _ => None,
     };
     if let Some(m) = manual_piece {
         return Some(Resolved { piece_price: m, big_sale_price: big_sale, source: "manual" });
     }
     if let (Some(s), Some((f, _, _))) = (big_sale, big) {
-        return Some(Resolved { piece_price: piece_price_from_big(s, f), big_sale_price: big_sale, source: "derived" });
+        let p = round_up_to(piece_price_from_big(s, f), rounding_minor);
+        return Some(Resolved { piece_price: p, big_sale_price: big_sale, source: "derived" });
     }
     if let (Some(m), true) = (margin_bp, piece_cost > 0) {
-        let p = ceil_div(i128::from(piece_cost) * i128::from(10_000 + m), 10_000) as i64;
+        let p = round_up_to(ceil_div(i128::from(piece_cost) * i128::from(10_000 + m), 10_000) as i64, rounding_minor);
         return Some(Resolved { piece_price: p, big_sale_price: None, source: "manual" });
     }
     None
 }
 
-pub fn parse(input: &ProductInput) -> Result<Parsed<'_>, AppError> {
+pub fn parse(input: &ProductInput, rounding_minor: i64) -> Result<Parsed<'_>, AppError> {
     let name_ar = clean_name(&input.name_ar, "اسم المنتج بالعربية")?;
     let name_en = input.name_en.trim().to_string();
     if name_en.chars().count() > 150 {
@@ -262,6 +290,15 @@ pub fn parse(input: &ProductInput) -> Result<Parsed<'_>, AppError> {
         Some(m) if !m.is_empty() => Some(parse_percent_bp(m)?),
         _ => None,
     };
+    let price_rounding = match input.price_rounding.as_deref().map(str::trim) {
+        Some(r) if !r.is_empty() => {
+            if !["none", "100", "50", "25"].contains(&r) {
+                return err("طريقة تقريب السعر غير مدعومة");
+            }
+            Some(r.to_string())
+        }
+        _ => None,
+    };
     let big_cost = big.and_then(|u| u.purchase_price);
     let typed_cost = match input.purchase_price.trim() {
         "" => None,
@@ -277,6 +314,7 @@ pub fn parse(input: &ProductInput) -> Result<Parsed<'_>, AppError> {
         big.map(|u| (u.factor_micro, u.sale_price, u.purchase_price)),
         margin_bp,
         purchase_price,
+        rounding_minor,
     );
     let (sale_price, source) = match &resolved {
         Some(r) => (r.piece_price, r.source),
@@ -298,6 +336,7 @@ pub fn parse(input: &ProductInput) -> Result<Parsed<'_>, AppError> {
         purchase_price,
         sale_price,
         price_source: source,
+        price_rounding,
         barcodes,
         variants,
         units,
@@ -315,6 +354,8 @@ pub struct PricePreviewInput {
     pub big_sale: Option<String>,
     pub big_purchase: Option<String>,
     pub margin_percent: Option<String>,
+    /// تجاوز إعداد التقريب لهذا المنتج (اختياري). فارغ = اتبع الإعداد العام.
+    pub price_rounding: Option<String>,
 }
 
 #[derive(Debug, Default, serde::Serialize)]
@@ -363,7 +404,7 @@ pub fn restore_hidden_purchase_prices(input: &mut ProductInput, old: Option<&Pro
     }
 }
 
-pub fn preview_prices(i: &PricePreviewInput) -> PricePreview {
+pub fn preview_prices(i: &PricePreviewInput, rounding_minor: i64) -> PricePreview {
     let factor = i
         .factor
         .as_deref()
@@ -379,7 +420,7 @@ pub fn preview_prices(i: &PricePreviewInput) -> PricePreview {
         _ => None,
     };
     let big = factor.map(|f| (f, big_sale, big_purchase));
-    match resolve_prices(opt_minor(&i.piece_sale), big, margin, piece_cost.unwrap_or(0)) {
+    match resolve_prices(opt_minor(&i.piece_sale), big, margin, piece_cost.unwrap_or(0), rounding_minor) {
         Some(r) => PricePreview { piece_price: Some(r.piece_price), piece_cost, big_sale: r.big_sale_price, source: Some(r.source.into()) },
         None => PricePreview { piece_cost, big_sale, ..Default::default() },
     }
