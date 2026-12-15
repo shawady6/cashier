@@ -208,6 +208,9 @@ export default function ProductForm({ productId, profile, categories, brands, un
   const priceRounding = watch("priceRounding");
   const big0 = bigUnits[0];
   const bigName = units.find((u) => u.id === big0?.unitId)?.nameAr ?? "الوحدة الكبيرة";
+  // الهامش بيتجاهله الباكند لو فيه سعر بيع قطعة مُدخل حرفيًا (الأولوية دائمًا للسعر اليدوي) —
+  // نعطّل الحقل بصريًا في الحالة دي عشان المستخدم ميكتبش فيه ويستغرب إن مفيش تغيير.
+  const marginDisabled = !!pieceSale?.trim();
   const baseName = baseUnit?.nameAr ?? "قطعة";
 
   useEffect(() => {
@@ -401,34 +404,32 @@ export default function ProductForm({ productId, profile, categories, brands, un
 
       <section className={sectionClass}>
         <h4 className="font-semibold">التسعير</h4>
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          أقل حاجة محتاج تدخلها: سعر الشراء + هامش الربح (سعر البيع هيتحسب لوحده)، أو سعر الشراء + السعر اللي عايز تبيع بيه مباشرة.
+        </p>
         <div className="grid gap-3 md:grid-cols-4">
-          {hasBig && (
+          {hasBig && buyBig && (
             <Field label={`سعر شراء ${bigName} (جملة)`} error={errors.units?.[0]?.purchasePrice?.message}>
               <input inputMode="decimal" className={inputClass} {...register("units.0.purchasePrice")} onFocus={selectOnFocus} />
             </Field>
           )}
-          {hasBig && (
-            <Field label={`سعر بيع ${bigName}`} error={errors.units?.[0]?.salePrice?.message}>
-              <input inputMode="decimal" className={inputClass} {...register("units.0.salePrice")} onFocus={selectOnFocus} />
-            </Field>
-          )}
           {(!hasBig || buyInBase) && (
             <Field label={`سعر شراء ${baseName}`} error={errors.purchasePrice?.message}>
-              {!hasBig || editCost ? (
+              {!hasBig || !buyBig || editCost ? (
                 <>
                   <input inputMode="decimal" className={inputClass} {...register("purchasePrice")} onFocus={selectOnFocus} />
-                  {!hasBig && !pieceCost?.trim() && (
+                  {!pieceCost?.trim() && (
                     <span className="mt-1 block text-xs text-amber-600 dark:text-amber-400">
                       فاضي — هيتحسب الربح بتكلفة صفر لحد ما تسجّل أول عملية شراء فعلية
                     </span>
                   )}
-                  {hasBig && (
+                  {hasBig && buyBig && (
                     <button
                       type="button"
-                      className="mt-1 block text-xs text-sky-700 underline dark:text-sky-300"
+                      className="mt-1 block text-xs text-emerald-700 underline dark:text-emerald-300"
                       onClick={() => { setEditCost(false); setValue("purchasePrice", "", { shouldDirty: true }); }}
                     >
-                      حساب تلقائي من سعر {bigName}
+                      حساب التكلفة تلقائيًا من سعر {bigName}
                     </button>
                   )}
                 </>
@@ -436,21 +437,39 @@ export default function ProductForm({ productId, profile, categories, brands, un
                 <>
                   <div className={`${inputClass} flex items-center justify-between bg-slate-50 dark:bg-slate-900/40`}>
                     <strong>{money(preview?.pieceCost)}</strong>
-                    <button type="button" className="text-xs text-sky-700 underline dark:text-sky-300" onClick={() => setEditCost(true)}>تعديل</button>
+                    <button type="button" className="text-xs text-emerald-700 underline dark:text-emerald-300" onClick={() => setEditCost(true)}>تعديل التكلفة يدويًا</button>
                   </div>
                   <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
                     يُحسب تلقائيًا = سعر {bigName} ÷ عدد {baseName} فيها
                   </span>
+                  {!big0.purchasePrice?.trim() && (
+                    <span className="mt-1 block text-xs text-amber-600 dark:text-amber-400">
+                      سعر شراء {bigName} فاضي — هيتحسب الربح بتكلفة صفر لحد ما تدخله
+                    </span>
+                  )}
                 </>
               )}
             </Field>
           )}
           <Field label="هامش الربح %" error={errors.marginPercent?.message}>
-            <input inputMode="decimal" className={inputClass} {...register("marginPercent")} onFocus={selectOnFocus} />
+            <input
+              inputMode="decimal"
+              className={inputClass}
+              disabled={marginDisabled}
+              {...register("marginPercent")}
+              onFocus={selectOnFocus}
+            />
             <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
-              لو اتملى، سعر البيع هيتحسب تلقائيًا = التكلفة + هذه النسبة (بدل إدخاله يدويًا)
+              {marginDisabled
+                ? "مُعطّل لأن سعر البيع مُدخل يدويًا تحت — امسح سعر البيع اليدوي عشان الهامش يشتغل"
+                : "لو اتملى، سعر البيع هيتحسب تلقائيًا = التكلفة + هذه النسبة (بدل إدخاله يدويًا)"}
             </span>
           </Field>
+          {hasBig && sellBig && (
+            <Field label={`سعر بيع ${bigName}`} error={errors.units?.[0]?.salePrice?.message}>
+              <input inputMode="decimal" className={inputClass} {...register("units.0.salePrice")} onFocus={selectOnFocus} />
+            </Field>
+          )}
         </div>
 
         <div className="rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-900/40">
@@ -464,7 +483,7 @@ export default function ProductForm({ productId, profile, categories, brands, un
               )}
               {hasBig && (
                 <button type="button" className="ms-2 text-xs text-sky-700 underline dark:text-sky-300" onClick={() => { setEditPiece(!editPiece); if (editPiece) setValue("salePrice", ""); }}>
-                  {editPiece ? "حساب تلقائي" : "تعديل"}
+                  {editPiece ? "حساب سعر البيع تلقائيًا" : "تعديل سعر البيع يدويًا"}
                 </button>
               )}
             </div>
