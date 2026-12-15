@@ -336,7 +336,7 @@ export default function ProductForm({ productId, profile, categories, brands, un
       </section>
 
       <section className={sectionClass}>
-        <h4 className="font-semibold">الشراء والبيع</h4>
+        <h4 className="font-semibold">الوحدات والتعبئة</h4>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={hasBig} onChange={(e) => enableBig(e.target.checked)} /> له وحدة كبيرة (كرتونة، دستة، علبة…)
         </label>
@@ -397,7 +397,10 @@ export default function ProductForm({ productId, profile, categories, brands, un
             )}
           </fieldset>
         </div>
+      </section>
 
+      <section className={sectionClass}>
+        <h4 className="font-semibold">التسعير</h4>
         <div className="grid gap-3 md:grid-cols-4">
           {hasBig && (
             <Field label={`سعر شراء ${bigName} (جملة)`} error={errors.units?.[0]?.purchasePrice?.message}>
@@ -448,18 +451,6 @@ export default function ProductForm({ productId, profile, categories, brands, un
               لو اتملى، سعر البيع هيتحسب تلقائيًا = التكلفة + هذه النسبة (بدل إدخاله يدويًا)
             </span>
           </Field>
-          <Field label="تقريب السعر لهذا المنتج" error={errors.priceRounding?.message}>
-            <select className={inputClass} {...register("priceRounding")}>
-              <option value="">— استخدام الإعداد العام —</option>
-              <option value="none">بدون تقريب</option>
-              <option value="100">لأقرب جنيه</option>
-              <option value="50">لأقرب 50 قرش</option>
-              <option value="25">لأقرب 25 قرش</option>
-            </select>
-            <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
-              يطبّق فقط على السعر المحسوب تلقائيًا (من الهامش أو الوحدة الكبيرة)، ولا يغيّر سعرًا مُدخَلًا يدويًا
-            </span>
-          </Field>
         </div>
 
         <div className="rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-900/40">
@@ -482,7 +473,28 @@ export default function ProductForm({ productId, profile, categories, brands, un
           </div>
           {errors.salePrice?.message && <span role="alert" className="text-xs text-red-600">{errors.salePrice.message}</span>}
         </div>
+      </section>
 
+      <section className={sectionClass}>
+        <h4 className="font-semibold">تقريب السعر</h4>
+        <div className="grid gap-3 md:grid-cols-4">
+          <Field label="تقريب السعر لهذا المنتج" error={errors.priceRounding?.message}>
+            <select className={inputClass} {...register("priceRounding")}>
+              <option value="">— استخدام الإعداد العام —</option>
+              <option value="none">بدون تقريب</option>
+              <option value="100">لأقرب جنيه</option>
+              <option value="50">لأقرب 50 قرش</option>
+              <option value="25">لأقرب 25 قرش</option>
+            </select>
+          </Field>
+        </div>
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          يطبّق فقط على السعر المحسوب تلقائيًا (من الهامش أو الوحدة الكبيرة)، ولا يغيّر سعرًا مُدخَلًا يدويًا. التقريب دائمًا لأعلى فقط، فمايقلّلش هامش الربح أبدًا. الفارغ يتبع الإعداد العام من شاشة الإعدادات.
+        </p>
+      </section>
+
+      <section className={sectionClass}>
+        <h4 className="font-semibold">المخزون</h4>
         <div className="grid gap-3 md:grid-cols-3">
           <Field label={`حد إعادة الطلب (${baseName})`} error={errors.minStockQty?.message}>
             <input inputMode="decimal" className={inputClass} {...register("minStockQty")} onFocus={selectOnFocus} />
