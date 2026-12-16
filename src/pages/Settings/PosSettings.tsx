@@ -42,22 +42,43 @@ export default function PosSettings() {
     }
   }
 
+  function saveTax() {
+    const bp = percentToBp(tax);
+    if (bp === "invalid") return setMsg({ ok: false, text: "نسبة الضريبة غير صالحة" });
+    if (bp === (settings.tax_rate_bp ?? "0")) return;
+    void save([["tax_rate_bp", bp]], "تم حفظ نسبة الضريبة");
+  }
+
+  function saveFooter() {
+    const v = footer.trim();
+    if (v === (settings.receipt_footer ?? "")) return;
+    void save([["receipt_footer", v]], "تم حفظ نص الإيصال");
+  }
+
   return (
     <>
       {msg && <Alert kind={msg.ok ? "ok" : "error"}>{msg.text}</Alert>}
       <div className="grid gap-4">
         <label className="block text-sm">
           نسبة الضريبة % (الأسعار شاملة الضريبة، 0 = بدون)
-          <input inputMode="decimal" className={`${inputClass} mt-1`} value={tax} onChange={(e) => setTax(e.target.value)} onFocus={selectOnFocus} />
+          <input inputMode="decimal" className={`${inputClass} mt-1`} value={tax} onChange={(e) => setTax(e.target.value)} onBlur={saveTax} onFocus={selectOnFocus} />
         </label>
       </div>
       <label className="block text-sm">
         نص أسفل الإيصال
-        <input className={`${inputClass} mt-1`} value={footer} onChange={(e) => setFooter(e.target.value)} />
+        <input className={`${inputClass} mt-1`} value={footer} onChange={(e) => setFooter(e.target.value)} onBlur={saveFooter} />
       </label>
       <label className="block text-sm">
         طريقة الدفع الافتراضية في شاشة الدفع
-        <select className={`${inputClass} mt-1`} value={defaultPayment} onChange={(e) => setDefaultPayment(e.target.value as "cash" | "card")}>
+        <select
+          className={`${inputClass} mt-1`}
+          value={defaultPayment}
+          onChange={(e) => {
+            const v = e.target.value as "cash" | "card";
+            setDefaultPayment(v);
+            void save([["default_payment_method", v]], "تم حفظ طريقة الدفع الافتراضية");
+          }}
+        >
           <option value="cash">نقدًا</option>
           <option value="card">كارت</option>
         </select>
@@ -76,23 +97,8 @@ export default function PosSettings() {
         </div>
         <p className="mt-1 text-xs text-slate-500">لا يمكن تكرار نفس المفتاح. Escape يغلق النوافذ دائمًا.</p>
       </div>
-      <button
-        className={btnPrimary}
-        onClick={() => {
-          const bp = percentToBp(tax);
-          if (bp === "invalid") return setMsg({ ok: false, text: "نسبة الضريبة غير صالحة" });
-          void save(
-            [
-              ["tax_rate_bp", bp],
-              ["receipt_footer", footer.trim()],
-              ["pos_shortcuts", JSON.stringify(keys)],
-              ["default_payment_method", defaultPayment],
-            ],
-            "تم حفظ إعدادات الكاشير",
-          );
-        }}
-      >
-        حفظ إعدادات الكاشير
+      <button className={btnPrimary} onClick={() => void save([["pos_shortcuts", JSON.stringify(keys)]], "تم حفظ اختصارات الكاشير")}>
+        حفظ اختصارات الكاشير
       </button>
     </>
   );

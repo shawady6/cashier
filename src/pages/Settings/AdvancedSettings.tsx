@@ -38,7 +38,7 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-function PrinterPanel() {
+export function PrinterPanel() {
   const settings = useSettingsStore((s) => s.settings);
   const { msg, setMsg, save } = useSave();
   const [printers, setPrinters] = useState<PrinterInfo[]>([]);
@@ -146,7 +146,7 @@ function PrinterPanel() {
   );
 }
 
-function DrawerPanel() {
+export function DrawerPanel() {
   const settings = useSettingsStore((s) => s.settings);
   const { msg, setMsg, save } = useSave();
   const [busy, setBusy] = useState(false);
@@ -198,7 +198,7 @@ interface ScanSample {
   maxGap: number;
 }
 
-function ScannerPanel() {
+export function ScannerPanel() {
   const settings = useSettingsStore((s) => s.settings);
   const { msg, save } = useSave();
   const cfg = scannerConfig(settings);
@@ -297,7 +297,7 @@ function formatMb(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toLocaleString("en-US", { maximumFractionDigits: 1 })} م.ب`;
 }
 
-function UpdatesPanel() {
+export function UpdatesPanel() {
   const settings = useSettingsStore((s) => s.settings);
   const { msg, setMsg, save } = useSave();
   const [info, setInfo] = useState<UpdateInfo | null>(null);
@@ -416,13 +416,3 @@ function UpdatesPanel() {
   );
 }
 
-export default function AdvancedSettings() {
-  return (
-    <div className="space-y-4">
-      <PrinterPanel />
-      <DrawerPanel />
-      <ScannerPanel />
-      <UpdatesPanel />
-    </div>
-  );
-}
