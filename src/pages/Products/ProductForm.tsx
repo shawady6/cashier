@@ -74,6 +74,9 @@ export default function ProductForm({ productId, profile, categories, brands, un
   // مُدخَل، سعر شراء القطعة يتحسب تلقائيًا (سعر الوحدة الكبيرة ÷ عدد القطع فيها)
   // بدل ما يكون حقل إدخال منفصل ممكن يتعارض مع القيمة المشتقة.
   const [editCost, setEditCost] = useState(false);
+  // زي editPiece بالظبط بس لسعر بيع الوحدة الكبيرة: الافتراضي يحسبه تلقائيًا = سعر بيع
+  // القطعة × عدد القطع فيها، ويفضل كده لحد ما المستخدم يضغط "تعديل يدويًا".
+  const [editBigSale, setEditBigSale] = useState(false);
   const [preview, setPreview] = useState<PricePreview | null>(null);
   const baseUnitId = watch("baseUnitId");
   const baseUnit = units.find((u) => u.id === baseUnitId);
@@ -133,6 +136,9 @@ export default function ProductForm({ productId, profile, categories, brands, un
         });
         setEditPiece(p.priceSource === "manual");
         setEditCost(!(p.units.length > 0 && p.units[0].purchasePriceMinor != null));
+        // المنتجات المحفوظة قبل كده: نعرض سعر الكرتونة المخزّن كما هو في حقل قابل للتعديل
+        // (بدل ما نفترض إنه محسوب تلقائيًا ونمسحه)، حفاظًا على القيم الموجودة.
+        setEditBigSale(true);
         if (p.hasImage) setImage(await api.getProductImage(productId));
       } catch (e) {
         setError(String(e));
@@ -169,7 +175,7 @@ export default function ProductForm({ productId, profile, categories, brands, un
       isActive: v.isActive,
       barcodes: v.barcodes,
       variants: v.variants.map((x) => ({ ...x, sku: x.sku.trim() || null })),
-      units: v.units,
+      units: v.units.map((u, i) => (i === 0 && !editBigSale ? { ...u, salePrice: "" } : u)),
       qtyDiscounts: v.qtyDiscounts,
     };
     try {
@@ -183,6 +189,7 @@ export default function ProductForm({ productId, profile, categories, brands, un
         setImageRemoved(false);
         setEditPiece(false);
         setEditCost(false);
+        setEditBigSale(false);
         setPreview(null);
         onSavedKeepOpen();
         setFocus("nameAr");
@@ -220,7 +227,7 @@ export default function ProductForm({ productId, profile, categories, brands, un
           factor: hasBig ? big0.factor : undefined,
           pieceSale: editPiece || !hasBig ? pieceSale : "",
           pieceCost,
-          bigSale: hasBig ? big0.salePrice : undefined,
+          bigSale: hasBig ? (editBigSale ? big0.salePrice : "") : undefined,
           bigPurchase: hasBig ? big0.purchasePrice : undefined,
           marginPercent: margin,
           priceRounding: priceRounding || null,
@@ -229,7 +236,7 @@ export default function ProductForm({ productId, profile, categories, brands, un
         .catch(() => setPreview(null));
     }, 200);
     return () => clearTimeout(t);
-  }, [hasBig, big0?.factor, big0?.salePrice, big0?.purchasePrice, pieceSale, pieceCost, margin, priceRounding, editPiece]);
+  }, [hasBig, big0?.factor, big0?.salePrice, big0?.purchasePrice, pieceSale, pieceCost, margin, priceRounding, editPiece, editBigSale]);
 
   function setBuy(base: boolean, big: boolean, defBig: boolean) {
     if (!base && !big) return;
@@ -467,7 +474,28 @@ export default function ProductForm({ productId, profile, categories, brands, un
           </Field>
           {hasBig && sellBig && (
             <Field label={`سعر بيع ${bigName}`} error={errors.units?.[0]?.salePrice?.message}>
-              <input inputMode="decimal" className={inputClass} {...register("units.0.salePrice")} onFocus={selectOnFocus} />
+              {editBigSale ? (
+                <>
+                  <input inputMode="decimal" className={inputClass} {...register("units.0.salePrice")} onFocus={selectOnFocus} />
+                  <button
+                    type="button"
+                    className="mt-1 block text-xs text-blue-700 underline dark:text-blue-300"
+                    onClick={() => { setEditBigSale(false); setValue("units.0.salePrice", "", { shouldDirty: true }); }}
+                  >
+                    حساب سعر {bigName} تلقائيًا
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div className={`${inputClass} flex items-center justify-between bg-slate-50 dark:bg-slate-900/40`}>
+                    <strong>{money(preview?.bigSale)}</strong>
+                    <button type="button" className="text-xs text-blue-700 underline dark:text-blue-300" onClick={() => setEditBigSale(true)}>تعديل يدويًا</button>
+                  </div>
+                  <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
+                    يُحسب تلقائيًا = سعر بيع {baseName} × عدد {baseName} في {bigName}
+                  </span>
+                </>
+              )}
             </Field>
           )}
         </div>

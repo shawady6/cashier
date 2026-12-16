@@ -163,7 +163,9 @@ async fn receiving_updates_unit_sale_prices_but_not_old_invoices() {
     let mut piece = line_piece(&p, "5", "10");
     piece.sale_price = Some("16".into());
     let id = purchases::save_draft(&pool, &draft(&s, vec![carton_line(&p, "1", "130", None, Some("200")), piece])).await.unwrap();
-    assert_eq!(num(&pool, "SELECT COALESCE(sale_price_minor, 0) FROM product_units").await, 0);
+    // سعر الكرتونة لسه بالقيمة المحسوبة تلقائيًا من إنشاء المنتج (سعر قطعة يدوي 15 × 12 = 180)،
+    // المسودة لسه متأثرتش بيها قبل الاستلام.
+    assert_eq!(num(&pool, "SELECT COALESCE(sale_price_minor, 0) FROM product_units").await, 18_000);
     assert_eq!(num(&pool, "SELECT sale_price FROM products").await, 1500);
     assert_eq!(num(&pool, "SELECT status = 'draft' FROM purchases WHERE id = (SELECT id FROM purchases ORDER BY rowid DESC LIMIT 1)").await, 1);
 
@@ -197,7 +199,8 @@ async fn failed_receive_rolls_back_prices_and_stock() {
         .await
         .unwrap();
     assert!(purchases::receive_purchase(&pool, &id).await.is_err());
-    assert_eq!(num(&pool, "SELECT COUNT(*) FROM product_units WHERE sale_price_minor IS NOT NULL").await, 0);
+    // سعر الكرتونة الجديد (250) ما كانش المفروض يتطبق لأن الاستلام فشل وترجّع بالكامل
+    assert_eq!(num(&pool, "SELECT COUNT(*) FROM product_units WHERE sale_price_minor = 25000").await, 0);
     assert_eq!(stock_of(&pool).await, (0, 0));
     assert_eq!(num(&pool, "SELECT status = 'draft' FROM purchases").await, 1);
 }
@@ -215,7 +218,8 @@ async fn saving_a_purchase_is_always_a_draft_until_explicit_receive() {
     assert_eq!(purchases::get(&pool, &id).await.unwrap().header.status, "draft");
     assert_eq!(stock_of(&pool).await, (0, 0));
     assert_eq!(num(&pool, "SELECT sale_price FROM products").await, 1500);
-    assert_eq!(num(&pool, "SELECT COUNT(*) FROM product_units WHERE sale_price_minor IS NOT NULL").await, 0);
+    // سعر الكرتونة لسه بالقيمة المحسوبة تلقائيًا وقت إنشاء المنتج (15 × 12 = 180)، مش بسعر المسودة (200/210)
+    assert_eq!(num(&pool, "SELECT COALESCE(sale_price_minor, 0) FROM product_units").await, 18_000);
     // بعد الاستلام لا يمكن حفظها من جديد
     purchases::receive_purchase(&pool, &id).await.unwrap();
     assert!(purchases::save_draft(&pool, &again).await.is_err());

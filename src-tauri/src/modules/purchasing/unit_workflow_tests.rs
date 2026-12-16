@@ -87,11 +87,12 @@ async fn manual_piece_price_wins_and_margin_fills_missing_prices() {
     assert_eq!((d.sale_price, d.price_source.as_str()), (850, "manual"));
     assert_eq!(d.units[0].sale_price_minor, Some(10_000));
 
-    // هامش 15% على شراء الكرتونة 90 ← بيع الكرتونة 103.50 ← القطعة 8.63
+    // هامش 15%: تكلفة القطعة من شراء الكرتونة 90÷12 = 7.50 ← بيع القطعة 8.63 (تقريب لأعلى)
+    // ← بيع الكرتونة = بيع القطعة × العدد = 8.63 × 12 = 103.56 (ضرب من الصغير للكبير، مش قسمة من التكلفة)
     let mut g = carton_product("هامش", "90", "");
     g.margin_percent = Some("15".into());
     let d = products::get(&pool, &products::save(&pool, &g).await.unwrap()).await.unwrap();
-    assert_eq!(d.units[0].sale_price_minor, Some(10_350));
+    assert_eq!(d.units[0].sale_price_minor, Some(10_356));
     assert_eq!(d.sale_price, 863);
 
     // منتج بالقطعة فقط: تكلفة 7.50 وهامش 20% ← 9.00

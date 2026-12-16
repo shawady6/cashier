@@ -100,6 +100,12 @@ pub fn piece_cost_from_big(big_cost_minor: i64, factor_micro: i64) -> i64 {
     div_round(i128::from(big_cost_minor) * 1_000_000, i128::from(factor_micro)) as i64
 }
 
+/// سعر بيع الوحدة الكبيرة من سعر بيع القطعة = السعر × عدد القطع فيها (الاتجاه العكسي
+/// لـ `piece_price_from_big`: من الصغير للكبير بدل من الكبير للصغير).
+pub fn big_price_from_piece(piece_price_minor: i64, factor_micro: i64) -> i64 {
+    ceil_div(i128::from(piece_price_minor) * i128::from(factor_micro), 1_000_000) as i64
+}
+
 pub struct Resolved {
     pub piece_price: i64,
     pub big_sale_price: Option<i64>,
@@ -128,10 +134,20 @@ pub fn round_up_to(p: i64, rounding_minor: i64) -> i64 {
     }
 }
 
-/// ترتيب مصادر الأسعار: سعر القطعة اليدوي ← سعر بيع الوحدة الكبيرة (÷ العدد) ← هامش الربح على التكلفة.
-/// الهامش يُستخدم فقط لملء سعر ناقص، ويُقرَّب دائمًا لأعلى (رياضيًا)، ثم يُقرَّب لأعلى مرة
-/// أخرى حسب إعداد تقريب السعر (`rounding_minor`) إن وُجد. لا يُطبَّق أي تقريب على سعر
-/// مُدخل حرفيًا (`manual_piece`، أو سعر الوحدة الكبيرة الحرفي).
+/// ترتيب مصادر الأسعار.
+///
+/// **بوحدة كبيرة**: الأولوية سعر القطعة اليدوي ← سعر الوحدة الكبيرة الحرفي (يُقسَم لسعر
+/// قطعة، الاتجاه القديم للي يفضّل يكتب سعر الجملة مباشرة) ← هامش الربح على تكلفة القطعة
+/// (يُحسب سعر القطعة الأول، وبعدين سعر الوحدة الكبيرة = سعر القطعة × عدد القطع فيها —
+/// اتجاه من الصغير للكبير، عكس الاتجاه القديم). سعر الوحدة الكبيرة الناتج من الضرب هنا
+/// قيمة *محسوبة* (مش حرفية) حتى لو سعر القطعة نفسه كان مُدخل يدويًا، فبيتقرّب زي أي
+/// سعر محسوب.
+///
+/// **من غير وحدة كبيرة**: سعر القطعة اليدوي ← هامش الربح على التكلفة.
+///
+/// الهامش دايمًا بيتقرّب لأعلى رياضيًا، وبعدين بيتقرّب لأعلى تاني حسب إعداد التقريب
+/// (`rounding_minor`) إن وُجد. لا يُطبَّق أي تقريب على سعر مُدخل حرفيًا (`manual_piece`،
+/// أو سعر الوحدة الكبيرة الحرفي).
 pub fn resolve_prices(
     manual_piece: Option<i64>,
     big: Option<(i64, Option<i64>, Option<i64>)>, // (factor_micro, sale, purchase)
@@ -139,19 +155,26 @@ pub fn resolve_prices(
     piece_cost: i64,
     rounding_minor: i64,
 ) -> Option<Resolved> {
-    let big_sale = match big {
-        Some((_, Some(s), _)) => Some(s),
-        Some((_, None, Some(cost))) => margin_bp.map(|m| {
-            round_up_to(ceil_div(i128::from(cost) * i128::from(10_000 + m), 10_000) as i64, rounding_minor)
-        }),
-        _ => None,
-    };
-    if let Some(m) = manual_piece {
-        return Some(Resolved { piece_price: m, big_sale_price: big_sale, source: "manual" });
+    if let Some((factor, big_sale_literal, _big_purchase)) = big {
+        if let Some(m) = manual_piece {
+            let big_sale = Some(
+                big_sale_literal.unwrap_or_else(|| round_up_to(big_price_from_piece(m, factor), rounding_minor)),
+            );
+            return Some(Resolved { piece_price: m, big_sale_price: big_sale, source: "manual" });
+        }
+        if let Some(s) = big_sale_literal {
+            let p = round_up_to(piece_price_from_big(s, factor), rounding_minor);
+            return Some(Resolved { piece_price: p, big_sale_price: Some(s), source: "derived" });
+        }
+        if let Some(m) = margin_bp.filter(|_| piece_cost > 0) {
+            let p = round_up_to(ceil_div(i128::from(piece_cost) * i128::from(10_000 + m), 10_000) as i64, rounding_minor);
+            let big_sale = round_up_to(big_price_from_piece(p, factor), rounding_minor);
+            return Some(Resolved { piece_price: p, big_sale_price: Some(big_sale), source: "derived" });
+        }
+        return None;
     }
-    if let (Some(s), Some((f, _, _))) = (big_sale, big) {
-        let p = round_up_to(piece_price_from_big(s, f), rounding_minor);
-        return Some(Resolved { piece_price: p, big_sale_price: big_sale, source: "derived" });
+    if let Some(m) = manual_piece {
+        return Some(Resolved { piece_price: m, big_sale_price: None, source: "manual" });
     }
     if let (Some(m), true) = (margin_bp, piece_cost > 0) {
         let p = round_up_to(ceil_div(i128::from(piece_cost) * i128::from(10_000 + m), 10_000) as i64, rounding_minor);

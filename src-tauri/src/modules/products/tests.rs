@@ -487,10 +487,48 @@ fn price_preview_matches_saving_rules_and_tolerates_bad_input() {
     use super::validate::{preview_prices, PricePreviewInput};
     let p = preview_prices(&PricePreviewInput { factor: Some("12".into()), big_sale: Some("100".into()), big_purchase: Some("90".into()), ..Default::default() }, 0);
     assert_eq!((p.piece_price, p.piece_cost, p.big_sale, p.source.as_deref()), (Some(834), Some(750), Some(10_000), Some("derived")));
+    // هامش + سعر شراء وحدة كبيرة من غير سعر بيع حرفي: التكلفة تتقسم لسعر قطعة (750)، الهامش
+    // يتطبّق على القطعة (863)، وبعدين سعر الوحدة الكبيرة = سعر القطعة × العدد (863×12=10356)
+    // — من الصغير للكبير، مش العكس.
     let m = preview_prices(&PricePreviewInput { factor: Some("12".into()), big_purchase: Some("90".into()), margin_percent: Some("15".into()), ..Default::default() }, 0);
-    assert_eq!((m.piece_price, m.big_sale), (Some(863), Some(10_350)));
+    assert_eq!((m.piece_price, m.big_sale), (Some(863), Some(10_356)));
     let bad = preview_prices(&PricePreviewInput { factor: Some("abc".into()), big_sale: Some("x".into()), ..Default::default() }, 0);
     assert!(bad.piece_price.is_none());
+}
+
+#[test]
+fn big_unit_sale_price_is_derived_from_piece_price_by_multiplication() {
+    use super::validate::{preview_prices, PricePreviewInput};
+
+    // سعر قطعة يدوي + وحدة كبيرة بدون سعر بيع حرفي لها: سعر الوحدة الكبيرة يتحسب
+    // تلقائيًا = سعر القطعة اليدوي × العدد.
+    let manual_piece = preview_prices(
+        &PricePreviewInput { factor: Some("6".into()), piece_sale: Some("1.50".into()), ..Default::default() },
+        0,
+    );
+    assert_eq!((manual_piece.piece_price, manual_piece.big_sale, manual_piece.source.as_deref()), (Some(150), Some(900), Some("manual")));
+
+    // لو اتكتب سعر بيع حرفي للوحدة الكبيرة كمان، هو اللي بيتغلّب (مش الضرب التلقائي).
+    let manual_both = preview_prices(
+        &PricePreviewInput { factor: Some("6".into()), piece_sale: Some("1.50".into()), big_sale: Some("10.00".into()), ..Default::default() },
+        0,
+    );
+    assert_eq!((manual_both.piece_price, manual_both.big_sale), (Some(150), Some(1_000)));
+
+    // سعر وحدة كبيرة حرفي (بدون هامش ولا سعر قطعة يدوي): الاتجاه القديم لسه شغال —
+    // سعر القطعة بيتقسم من سعر الوحدة الكبيرة الحرفي.
+    let literal_big = preview_prices(
+        &PricePreviewInput { factor: Some("12".into()), big_sale: Some("100".into()), margin_percent: Some("15".into()), ..Default::default() },
+        0,
+    );
+    assert_eq!((literal_big.piece_price, literal_big.big_sale, literal_big.source.as_deref()), (Some(834), Some(10_000), Some("derived")));
+
+    // تقريب السعر بيتطبّق على سعر الوحدة الكبيرة المحسوب من الضرب برضه (مش بس على القطعة).
+    let rounded = preview_prices(
+        &PricePreviewInput { factor: Some("12".into()), big_purchase: Some("90".into()), margin_percent: Some("15".into()), ..Default::default() },
+        100,
+    );
+    assert_eq!((rounded.piece_price, rounded.big_sale), (Some(900), Some(10_800)));
 }
 
 #[tokio::test]
