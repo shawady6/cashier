@@ -120,7 +120,16 @@ pub async fn sales_report(pool: &SqlitePool, range: &Range) -> Result<SalesRepor
     rep.net_sales_minor = rep.total_minor - rep.returns_minor;
     rep.profit_minor = rep.revenue_minor - rep.cogs_minor;
     rep.margin_bp = margin_bp(rep.profit_minor, rep.revenue_minor);
-    rep.by_day = days.into_values().collect();
+    // الإجماليات (invoices/revenue/profit...) فوق محسوبة من كل الفترة كاملة زي ما هي،
+    // لكن تفصيل الرسم البياني/الجدول اليومي (by_day) بيتقفل عند آخر سنة كحد أقصى —
+    // محل شغال لسنين وفاتح فترة "الكل" ممكن يطلع آلاف الصفوف ويعلّق الواجهة من غير فايدة
+    // حقيقية (التفاصيل القديمة جدًا أهميتها قليلة في عرض يومي).
+    const MAX_CHART_DAYS: usize = 365;
+    let mut by_day: Vec<DayRow> = days.into_values().collect();
+    if by_day.len() > MAX_CHART_DAYS {
+        by_day = by_day.split_off(by_day.len() - MAX_CHART_DAYS);
+    }
+    rep.by_day = by_day;
 
     let methods: Vec<(String, i64, i64)> = sqlx::query_as(&format!(
         "SELECT method, COALESCE(SUM(CASE WHEN kind = 'sale' THEN amount_minor ELSE 0 END), 0), \

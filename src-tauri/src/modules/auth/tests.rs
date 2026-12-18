@@ -462,7 +462,7 @@ async fn sale_return_and_shift_record_the_actor() {
         note: String::new(),
         customer_id: None,
     };
-    let r = sales::checkout_as(&pool, &cart, Some(&oid)).await.unwrap();
+    let r = sales::checkout_as(&pool, &cart, Some(&oid), None).await.unwrap();
     let who: Option<String> = sqlx::query_scalar("SELECT cashier_id FROM sales WHERE id = ?1").bind(&r.sale_id).fetch_one(&pool).await.unwrap();
     assert_eq!(who.as_deref(), Some(oid.as_str()));
     let item_id: String = sqlx::query_scalar("SELECT id FROM sale_items WHERE sale_id = ?1").bind(&r.sale_id).fetch_one(&pool).await.unwrap();

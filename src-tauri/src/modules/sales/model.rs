@@ -96,6 +96,24 @@ pub struct CheckoutResult {
     pub change: i64,
     /// true لو الطلب مكرر ورجعنا الفاتورة الأصلية دون إنشاء جديدة.
     pub duplicate: bool,
+    /// إجمالي الخصم (سطور + فاتورة) بناءً على نفس التسعيرة اللي اتحفظت فعليًا،
+    /// يُستخدم للتدقيق (audit) بدل إعادة حساب خصم من تسعيرة سابقة قد تكون تغيّرت.
+    #[serde(skip)]
+    pub discount_minor: i64,
+    /// معرف المدير اللي اعتمد الخصم، لو كان محتاج اعتماد فعلًا على التسعيرة النهائية.
+    #[serde(skip)]
+    pub discount_approver_user_id: Option<String>,
+}
+
+/// بيانات التحقق من حد الخصم: تُمرَّر لنفس الـ transaction اللي بتحسب التسعيرة
+/// النهائية وتحفظ الفاتورة، عشان القرار (هل الخصم محتاج اعتماد مدير؟) يُبنى على
+/// نفس الأرقام اللي هتتحفظ فعليًا، مش على تسعيرة سابقة ممكن تكون اتغيّرت في الفترة
+/// بين عرض السلة للكاشير ولحظة الدفع الفعلي.
+#[derive(Debug, Clone)]
+pub struct DiscountApproval {
+    pub actor_max_bp: i64,
+    pub approver_max_bp: Option<i64>,
+    pub approver_user_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

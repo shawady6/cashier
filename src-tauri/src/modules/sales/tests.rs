@@ -150,6 +150,31 @@ async fn item_and_invoice_discounts_sum_exactly() {
 }
 
 #[tokio::test]
+async fn discount_approval_is_checked_against_the_final_committed_price_not_a_stale_quote() {
+    // التحقق من حد الخصم لازم يتم على نفس التسعيرة اللي هتتحفظ فعلًا جوه الـ transaction،
+    // مش على تسعيرة سابقة ممكن تكون اتغيّرت (مثلًا تعديل سعر منتج) بين عرض السلة والدفع.
+    let pool = memory_pool().await;
+    let p = product(&pool, "أ", "1", "100").await;
+    stock(&pool, &p, "10", "1").await;
+
+    let mut c = cart(vec![item(&p, "1")], vec![pay("cash", "80")]);
+    c.items[0].discount = Some(DiscountInput { kind: "percent".into(), value: "20".into() }); // خصم 20%
+
+    // كاشير حده الأقصى 10%، وخصم الفاتورة الفعلي 20% → مرفوض من غير اعتماد مدير
+    let guard_no_approver = DiscountApproval { actor_max_bp: 1000, approver_max_bp: None, approver_user_id: None };
+    assert!(checkout_as(&pool, &c, None, Some(&guard_no_approver)).await.is_err());
+    // الرفض ما كانش له أي أثر جانبي (مفيش فاتورة اتسجلت ولا مخزون اتخصم)
+    assert_eq!(scalar(&pool, "SELECT COUNT(*) FROM sales").await, 0);
+
+    // نفس الفاتورة، لكن مدير معتمِد حده 50% كافٍ → تتنفذ عادي
+    let guard_with_approver =
+        DiscountApproval { actor_max_bp: 1000, approver_max_bp: Some(5000), approver_user_id: Some("u-mgr".into()) };
+    let r = checkout_as(&pool, &c, None, Some(&guard_with_approver)).await.unwrap();
+    assert_eq!(r.discount_minor, 2000); // 20% من 100 جنيه
+    assert_eq!(r.discount_approver_user_id.as_deref(), Some("u-mgr"));
+}
+
+#[tokio::test]
 async fn inclusive_tax_is_computed_from_settings() {
     let pool = memory_pool().await;
     settings::set(&pool, "tax_rate_bp", "1400").await.unwrap();
@@ -335,6 +360,83 @@ async fn damaged_return_refunds_customer_but_does_not_restock() {
 }
 
 #[tokio::test]
+async fn return_on_fully_paid_sale_never_offsets_an_unrelated_debt() {
+    use crate::modules::finance::customers::{self, CustomerInput};
+    let pool = memory_pool().await;
+    let p = product(&pool, "أ", "7", "10").await;
+    stock(&pool, &p, "20", "7").await;
+    let cid = customers::save(&pool, &CustomerInput {
+        id: None, name_ar: "عميل".into(), phone: String::new(), address: String::new(),
+        notes: String::new(), credit_limit: "1000".into(), is_active: true,
+    }).await.unwrap();
+
+    // فاتورة أولى آجلة بالكامل (من غير أي دفع) لنفس العميل: تنشئ مديونية 50 جنيه
+    checkout(&pool, &CartInput {
+        items: vec![item(&p, "5")], invoice_discount: None, payments: vec![],
+        client_request_id: None, note: String::new(), customer_id: Some(cid.clone()),
+    }).await.unwrap();
+    let balance_sql = "SELECT COALESCE((SELECT SUM(total_minor - paid_minor + change_minor) FROM sales WHERE customer_id = ?1), 0) \
+         - COALESCE((SELECT SUM(amount_minor) FROM customer_payments WHERE customer_id = ?1), 0) \
+         - COALESCE((SELECT SUM(r.credit_minor) FROM sales_returns r JOIN sales s ON s.id = r.sale_id WHERE s.customer_id = ?1), 0)";
+    async fn balance_of(pool: &SqlitePool, sql: &str, cid: &str) -> i64 {
+        sqlx::query_scalar(sql).bind(cid).bind(cid).bind(cid).fetch_one(pool).await.unwrap()
+    }
+    assert_eq!(balance_of(&pool, balance_sql, &cid).await, 5000);
+
+    // فاتورة ثانية لنفس العميل لكنها متسددة بالكامل كاش وقت البيع
+    let sale2 = checkout(&pool, &CartInput {
+        items: vec![item(&p, "2")], invoice_discount: None, payments: vec![pay("cash", "20")],
+        client_request_id: None, note: String::new(), customer_id: Some(cid.clone()),
+    }).await.unwrap();
+    let line2 = history::get(&pool, &sale2.sale_id).await.unwrap().items[0].id.clone();
+
+    // إرجاع بند من الفاتورة الثانية (المتسددة كاش بالكامل) لازم يترد كاش بالكامل،
+    // ومينفعش يتخصم من مديونية الفاتورة الأولى الآجلة (دين غير مرتبط بهذه الفاتورة)
+    let r = create_return(&pool, &ReturnInput {
+        sale_id: sale2.sale_id.clone(),
+        items: vec![ReturnItemInput { sale_item_id: line2, qty: "1".into(), restock: true }],
+        reason: "تغيير رأي".into(),
+        refund_method: "cash".into(),
+    }).await.unwrap();
+
+    assert_eq!(r.credit, 0);
+    assert_eq!(r.cash_refund, r.refund);
+    assert_eq!(balance_of(&pool, balance_sql, &cid).await, 5000); // مديونية الفاتورة الأولى لم تتأثر
+}
+
+#[tokio::test]
+async fn return_on_a_genuinely_credit_sale_still_offsets_that_sale_debt() {
+    use crate::modules::finance::customers::{self, CustomerInput};
+    let pool = memory_pool().await;
+    let p = product(&pool, "أ", "7", "10").await;
+    stock(&pool, &p, "10", "7").await;
+    let cid = customers::save(&pool, &CustomerInput {
+        id: None, name_ar: "عميل آجل".into(), phone: String::new(), address: String::new(),
+        notes: String::new(), credit_limit: "1000".into(), is_active: true,
+    }).await.unwrap();
+
+    // فاتورة آجلة بالكامل (من غير أي دفع): 5 قطع × 10 = 50 جنيه دين
+    let sale = checkout(&pool, &CartInput {
+        items: vec![item(&p, "5")], invoice_discount: None, payments: vec![],
+        client_request_id: None, note: String::new(), customer_id: Some(cid.clone()),
+    }).await.unwrap();
+    let line = history::get(&pool, &sale.sale_id).await.unwrap().items[0].id.clone();
+
+    // إرجاع قطعتين من نفس الفاتورة الآجلة: الـ 20 جنيه ديّن، مش فلوس مدفوعة فعلًا،
+    // فلازم يتخصموا من دين الفاتورة نفسها، مش تُرد كاش
+    let r = create_return(&pool, &ReturnInput {
+        sale_id: sale.sale_id.clone(),
+        items: vec![ReturnItemInput { sale_item_id: line, qty: "2".into(), restock: true }],
+        reason: "تغيير رأي".into(),
+        refund_method: "cash".into(),
+    }).await.unwrap();
+
+    assert_eq!(r.refund, 2000);
+    assert_eq!(r.credit, 2000);
+    assert_eq!(r.cash_refund, 0);
+}
+
+#[tokio::test]
 async fn over_return_and_foreign_items_are_rejected_without_side_effects() {
     let pool = memory_pool().await;
     let p = product(&pool, "أ", "7", "10").await;
@@ -451,7 +553,7 @@ async fn sale_detail_includes_the_cashier_who_recorded_it() {
     .execute(&pool)
     .await
     .unwrap();
-    let r = checkout_as(&pool, &cart(vec![item(&p, "1")], vec![pay("cash", "15")]), Some("u-cashier-1")).await.unwrap();
+    let r = checkout_as(&pool, &cart(vec![item(&p, "1")], vec![pay("cash", "15")]), Some("u-cashier-1"), None).await.unwrap();
     let d = history::get(&pool, &r.sale_id).await.unwrap();
     assert_eq!(d.cashier_name.as_deref(), Some("محمد الكاشير"));
 

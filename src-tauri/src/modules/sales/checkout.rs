@@ -8,8 +8,14 @@ use crate::app_core::error::AppError;
 use crate::modules::finance;
 use crate::modules::inventory::{self, MovementRef};
 
-use super::model::{CartInput, CartQuote, CheckoutResult};
+use crate::app_core::money::div_round;
+
+use super::model::{CartInput, CartQuote, CheckoutResult, DiscountApproval};
 use super::quote::quote;
+
+fn pct(bp: i64) -> String {
+    format!("{}%", (bp as f64) / 100.0)
+}
 
 pub async fn next_number(conn: &mut SqliteConnection, seq: &str, prefix: &str) -> Result<String, AppError> {
     let n: i64 = sqlx::query_scalar("SELECT next_value FROM sequences WHERE name = ?1")
@@ -29,18 +35,25 @@ pub async fn price_cart(pool: &SqlitePool, input: &CartInput) -> Result<CartQuot
 }
 
 pub async fn checkout(pool: &SqlitePool, input: &CartInput) -> Result<CheckoutResult, AppError> {
-    checkout_as(pool, input, None).await
+    checkout_as(pool, input, None, None).await
 }
 
-/// نفس البيع مع تسجيل الكاشير في نفس الـ transaction.
-pub async fn checkout_as(pool: &SqlitePool, input: &CartInput, cashier: Option<&str>) -> Result<CheckoutResult, AppError> {
+/// نفس البيع مع تسجيل الكاشير في نفس الـ transaction. `discount_guard`، لو موجود، بيتفحص
+/// جوه نفس الـ transaction على نفس التسعيرة النهائية المحفوظة فعليًا (مش على تسعيرة سابقة
+/// اتحسبت قبل الدفع بلحظة)، عشان نقفل أي فجوة زمنية بين قرار اعتماد الخصم وتنفيذه.
+pub async fn checkout_as(
+    pool: &SqlitePool,
+    input: &CartInput,
+    cashier: Option<&str>,
+    discount_guard: Option<&DiscountApproval>,
+) -> Result<CheckoutResult, AppError> {
     if input.items.is_empty() {
         return Err(AppError::Validation("السلة فارغة".into()));
     }
     let key = input.client_request_id.clone().filter(|k| !k.trim().is_empty()).unwrap_or_else(|| Uuid::new_v4().to_string());
 
     let mut tx = pool.begin().await?;
-    match checkout_in_tx(&mut tx, input, &key, cashier).await {
+    match checkout_in_tx(&mut tx, input, &key, cashier, discount_guard).await {
         Ok(r) => {
             tx.commit().await?;
             if !r.duplicate {
@@ -69,10 +82,24 @@ async fn existing(pool: &SqlitePool, key: &str) -> Result<Option<CheckoutResult>
             .bind(key)
             .fetch_optional(pool)
             .await?;
-    Ok(row.map(|(sale_id, invoice_no, total, change)| CheckoutResult { sale_id, invoice_no, total, change, duplicate: true }))
+    Ok(row.map(|(sale_id, invoice_no, total, change)| CheckoutResult {
+        sale_id,
+        invoice_no,
+        total,
+        change,
+        duplicate: true,
+        discount_minor: 0,
+        discount_approver_user_id: None,
+    }))
 }
 
-async fn checkout_in_tx(conn: &mut SqliteConnection, input: &CartInput, key: &str, cashier: Option<&str>) -> Result<CheckoutResult, AppError> {
+async fn checkout_in_tx(
+    conn: &mut SqliteConnection,
+    input: &CartInput,
+    key: &str,
+    cashier: Option<&str>,
+    discount_guard: Option<&DiscountApproval>,
+) -> Result<CheckoutResult, AppError> {
     // منع التكرار: نفس المفتاح يرجّع نفس الفاتورة.
     let dup: Option<(String, String, i64, i64)> =
         sqlx::query_as("SELECT id, invoice_no, total_minor, change_minor FROM sales WHERE idempotency_key = ?1")
@@ -80,11 +107,34 @@ async fn checkout_in_tx(conn: &mut SqliteConnection, input: &CartInput, key: &st
             .fetch_optional(&mut *conn)
             .await?;
     if let Some((sale_id, invoice_no, total, change)) = dup {
-        return Ok(CheckoutResult { sale_id, invoice_no, total, change, duplicate: true });
+        return Ok(CheckoutResult { sale_id, invoice_no, total, change, duplicate: true, discount_minor: 0, discount_approver_user_id: None });
     }
 
     // 1-3: تحقق السلة والأسعار والخصومات (الأسعار من القاعدة)
     let q = quote(conn, input).await?;
+
+    // فحص حد الخصم على نفس التسعيرة اللي هتتحفظ فعليًا (مش على تسعيرة سابقة قديمة)،
+    // عشان نقفل الفجوة الزمنية بين قرار الاعتماد والتنفيذ الفعلي.
+    let discount_minor = q.item_discount + q.invoice_discount;
+    let mut discount_approver_user_id: Option<String> = None;
+    if discount_minor > 0 && q.subtotal > 0 {
+        if let Some(g) = discount_guard {
+            let effective_bp = div_round(i128::from(discount_minor) * 10_000, i128::from(q.subtotal)) as i64;
+            if effective_bp > g.actor_max_bp {
+                let Some(approver_bp) = g.approver_max_bp else {
+                    return Err(AppError::Validation(format!(
+                        "الخصم {} أعلى من المسموح لك ({}). يلزم موافقة مدير",
+                        pct(effective_bp),
+                        pct(g.actor_max_bp)
+                    )));
+                };
+                if effective_bp > approver_bp {
+                    return Err(AppError::Validation(format!("الخصم {} أعلى من حد المعتمِد ({})", pct(effective_bp), pct(approver_bp))));
+                }
+                discount_approver_user_id = g.approver_user_id.clone();
+            }
+        }
+    }
     let customer_id = input.customer_id.clone().filter(|c| !c.trim().is_empty());
     if q.remaining > 0 {
         let Some(c) = &customer_id else {
@@ -199,5 +249,13 @@ async fn checkout_in_tx(conn: &mut SqliteConnection, input: &CartInput, key: &st
         }
     }
 
-    Ok(CheckoutResult { sale_id, invoice_no, total: q.total, change: q.change, duplicate: false })
+    Ok(CheckoutResult {
+        sale_id,
+        invoice_no,
+        total: q.total,
+        change: q.change,
+        duplicate: false,
+        discount_minor,
+        discount_approver_user_id,
+    })
 }

@@ -87,6 +87,70 @@ async fn tax_is_excluded_from_revenue_and_return_tax_is_proportional() {
     assert_eq!((r.revenue_minor, r.cogs_minor, r.profit_minor), (10_526, 8_000, 2_526));
 }
 
+fn add_days(mut y: i32, mut m: u32, mut d: u32, n: i64) -> (i32, u32, u32) {
+    for _ in 0..n {
+        d += 1;
+        let dim = match m {
+            1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+            4 | 6 | 9 | 11 => 30,
+            2 => {
+                if y % 4 == 0 {
+                    29
+                } else {
+                    28
+                }
+            }
+            _ => 30,
+        };
+        if d > dim {
+            d = 1;
+            m += 1;
+            if m > 12 {
+                m = 1;
+                y += 1;
+            }
+        }
+    }
+    (y, m, d)
+}
+
+#[tokio::test]
+async fn by_day_is_capped_to_the_most_recent_year_even_for_the_all_time_range() {
+    // محل شغال لسنين وفاتح فترة "الكل": by_day ميفضلش ينمو من غير حد وإلا الواجهة
+    // (رسم بياني وجدول يومي) تتعلق. الإجماليات (invoices هنا) لازم تفضل صحيحة بالكامل
+    // حتى لو الـ by_day اتقفل.
+    let pool = memory_pool().await;
+    let mut conn = pool.acquire().await.unwrap();
+    let wh = crate::modules::inventory::default_warehouse(&mut conn).await.unwrap();
+    drop(conn);
+
+    const DAYS: i64 = 400;
+    for i in 0..DAYS {
+        let (y, m, d) = add_days(2020, 1, 1, i);
+        let created_at = format!("{y:04}-{m:02}-{d:02}T12:00:00Z");
+        sqlx::query(
+            "INSERT INTO sales (id, invoice_no, idempotency_key, status, payment_status, warehouse_id, \
+             subtotal_minor, item_discount_minor, invoice_discount_minor, tax_minor, total_minor, paid_minor, \
+             change_minor, cost_minor, created_at) \
+             VALUES (?1, ?1, ?1, 'completed', 'paid', ?2, 1000, 0, 0, 0, 1000, 1000, 0, 700, ?3)",
+        )
+        .bind(format!("s-{i}"))
+        .bind(&wh)
+        .bind(&created_at)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+
+    let r = sales_report(&pool, &today()).await.unwrap();
+    assert_eq!(r.invoices, DAYS); // الإجمالي الحقيقي محسوب من كل الفترة
+    assert_eq!(r.total_minor, DAYS * 1000);
+    assert!(r.by_day.len() <= 365, "by_day length {} should be capped", r.by_day.len());
+    // أحدث يوم مُدرج هو آخر يوم فعليًا اتسجّل فيه بيع (آخر الفترة، مش أولها)
+    let (last_y, last_m, last_d) = add_days(2020, 1, 1, DAYS - 1);
+    assert_eq!(r.by_day.last().unwrap().day, format!("{last_y:04}-{last_m:02}-{last_d:02}"));
+}
+
 #[tokio::test]
 async fn product_profit_ranks_and_nets_returns() {
     let pool = memory_pool().await;

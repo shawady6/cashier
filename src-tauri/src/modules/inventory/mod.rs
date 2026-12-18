@@ -212,7 +212,12 @@ pub async fn issue(
         }
         let from_stock = if available > 0 { b.value } else { 0 };
         let rest = div_round(i128::from(fallback_unit_cost) * i128::from(qty - available), 1000) as i64;
-        (from_stock + rest, from_stock)
+        // لازم value_removed يساوي cost دايمًا (زي الفرع التاني فوق) وإلا قيمة رصيد
+        // المخزون تفضل زي ما هي حتى لو الكمية بتتناقص أكتر وأكتر في السالب، وده بيكسر
+        // متوسط التكلفة المرجّح بشكل تراكمي (value/qty يبقى غير منطقي). الجزء الإضافي
+        // (`rest`) المحسوب بسعر fallback لازم يتخصم من قيمة الرصيد برضه، مش بس يُحسب
+        // كتكلفة للبيع من غير ما يتسحب من الرصيد.
+        (from_stock + rest, from_stock + rest)
     };
     write_balance(conn, warehouse, product, variant, Balance { qty: b.qty - qty, value: b.value - value_removed }).await?;
     record_movement(conn, warehouse, product, variant, -qty, -value_removed, r).await?;
@@ -551,6 +556,23 @@ mod tests {
         let id = product(&pool, "سكر", "10", "15").await;
         adjust(&pool, &adj(&id, "decrease", "2", None)).await.unwrap();
         assert_eq!(bal(&pool, &id).await.qty, -2000);
+    }
+
+    #[tokio::test]
+    async fn negative_balance_keeps_a_consistent_average_cost_across_repeated_issues() {
+        // لو الرصيد سالب أصلًا وبنسحب منه تاني، لازم قيمة الرصيد (value) تنزل بنفس
+        // نسبة سعر fallback (سعر الشراء) بالظبط زي الكمية، مش تفضل ثابتة إلى الأبد —
+        // وإلا متوسط التكلفة (value/qty) يبقى غير منطقي وبيفسد تكلفة أي شراء جديد بعد كده.
+        let pool = memory_pool().await;
+        crate::modules::settings::set(&pool, "allow_negative_stock", "1").await.unwrap();
+        let id = product(&pool, "سكر", "10", "15").await; // سعر شراء القطعة 10 جنيه = 1000 قرش
+        adjust(&pool, &adj(&id, "decrease", "1", None)).await.unwrap();
+        let b1 = bal(&pool, &id).await;
+        assert_eq!((b1.qty, b1.value), (-1000, -1000));
+        adjust(&pool, &adj(&id, "decrease", "1", None)).await.unwrap();
+        let b2 = bal(&pool, &id).await;
+        // القيمة استمرت تنزل بنفس نسبة الكمية (مش فضلت ثابتة عند -1000 كما كانت تفعل قبل الإصلاح)
+        assert_eq!((b2.qty, b2.value), (-2000, -2000));
     }
 
     #[tokio::test]

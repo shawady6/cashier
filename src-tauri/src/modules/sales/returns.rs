@@ -112,13 +112,24 @@ async fn create_in_tx(conn: &mut SqliteConnection, input: &ReturnInput, user: Op
         planned.push((r, qty, base, refund, cost, it.restock));
     }
 
-    // العميل الآجل: يُخصم المرتجع من مديونيته أولًا، والباقي يُردّ بالطريقة المختارة.
+    // العميل الآجل: لو الفاتورة دي بالذات اتباعت جزء منها (أو كلها) بالآجل، المرتجع
+    // يُخصم من الباقي الآجل لنفس الفاتورة أولًا (لأن مفيش فلوس اتدفعت عن الجزء ده أصلًا)،
+    // والباقي بيترد كاش/كارت زي ما هو. مهم: الخصم محصور في "دين هذه الفاتورة فقط"،
+    // مش مديونية العميل الإجمالية من فواتير تانية — فاتورة متسددة بالكامل كاش مثلًا
+    // (customer_id موجود بس للتتبّع) دايمًا هيترجع لها كاش كامل، مهما كان على العميل
+    // مديونيات تانية من فواتير مختلفة.
     let customer: Option<String> = sqlx::query_scalar("SELECT customer_id FROM sales WHERE id = ?1")
         .bind(&input.sale_id)
         .fetch_one(&mut *conn)
         .await?;
+    let (sale_total, sale_paid, sale_change): (i64, i64, i64) =
+        sqlx::query_as("SELECT total_minor, paid_minor, change_minor FROM sales WHERE id = ?1")
+            .bind(&input.sale_id)
+            .fetch_one(&mut *conn)
+            .await?;
+    let sale_due = (sale_total - (sale_paid - sale_change)).max(0);
     let credit = match &customer {
-        Some(c) => refund_total.min(finance::customers::balance(conn, c).await?.max(0)),
+        Some(_) => refund_total.min(sale_due),
         None => 0,
     };
     let cash_refund = refund_total - credit;

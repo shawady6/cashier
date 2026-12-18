@@ -3,7 +3,6 @@
 use tauri::State;
 
 use super::guard_actor;
-use crate::app_core::money::div_round;
 use crate::modules::auth::{self, audit, now_secs, Actor, OverrideInput};
 
 use crate::app_core::error::AppError;
@@ -30,50 +29,38 @@ pub async fn price_cart(state: State<'_, AppState>, cart: CartInput) -> Result<C
 #[tauri::command]
 pub async fn checkout(state: State<'_, AppState>, cart: CartInput, approval: Option<OverrideInput>) -> Result<CheckoutResult, AppError> {
     let actor = guard_actor(&state, "checkout").await?;
-    // الخصم الفعلي كنسبة من الإجمالي قبل الخصم. فوق حد دور الكاشير يحتاج موافقة مدير.
-    let quote = sales::price_cart(&state.db, &cart).await?;
-    let discount = quote.item_discount + quote.invoice_discount;
-    let mut approver: Option<Actor> = None;
-    if discount > 0 && quote.subtotal > 0 {
-        let effective_bp = div_round(i128::from(discount) * 10_000, i128::from(quote.subtotal)) as i64;
-        if effective_bp > actor.max_discount_bp {
-            let Some(ov) = approval.as_ref() else {
-                return Err(AppError::Validation(format!(
-                    "الخصم {} أعلى من المسموح لك ({}). يلزم موافقة مدير",
-                    pct(effective_bp),
-                    pct(actor.max_discount_bp)
-                )));
-            };
-            let a = auth::verify_override(&state.db, ov, "approve_discount", now_secs()).await?;
-            if effective_bp > a.max_discount_bp {
-                return Err(AppError::Validation(format!("الخصم {} أعلى من حد المعتمِد ({})", pct(effective_bp), pct(a.max_discount_bp))));
-            }
-            approver = Some(a);
-        }
-    }
-    let result = sales::checkout_as(&state.db, &cart, Some(&actor.user_id)).await?;
-    if discount > 0 && !result.duplicate {
-        let detail = format!("{} قرش على فاتورة {}", discount, result.invoice_no);
+    // بنتحقق من صلاحية اعتماد المدير (لو مُرسَل) هنا، لكن قرار "هل الخصم فعلًا محتاج
+    // اعتماد؟" بيتأجل لحد جوه نفس الـ transaction اللي بتحسب التسعيرة النهائية وتحفظ
+    // الفاتورة (sales::checkout_as) — عشان نقفل الفجوة الزمنية بين عرض السلة والدفع
+    // الفعلي اللي ممكن الأسعار تتغيّر فيها.
+    let approver: Option<Actor> = match &approval {
+        Some(ov) => Some(auth::verify_override(&state.db, ov, "approve_discount", now_secs()).await?),
+        None => None,
+    };
+    let guard = sales::DiscountApproval {
+        actor_max_bp: actor.max_discount_bp,
+        approver_max_bp: approver.as_ref().map(|a| a.max_discount_bp),
+        approver_user_id: approver.as_ref().map(|a| a.user_id.clone()),
+    };
+    let result = sales::checkout_as(&state.db, &cart, Some(&actor.user_id), Some(&guard)).await?;
+    if result.discount_minor > 0 && !result.duplicate {
+        let detail = format!("{} قرش على فاتورة {}", result.discount_minor, result.invoice_no);
         audit::log(
             &state.db,
             &audit::Entry {
                 user_id: Some(&actor.user_id),
                 username: &actor.username,
-                event: if approver.is_some() { "discount_override" } else { "discount" },
+                event: if result.discount_approver_user_id.is_some() { "discount_override" } else { "discount" },
                 entity: "sale",
                 entity_id: &result.sale_id,
                 detail: &detail,
-                approved_by: approver.as_ref().map(|a| a.user_id.as_str()),
+                approved_by: result.discount_approver_user_id.as_deref(),
                 ..Default::default()
             },
         )
         .await;
     }
     Ok(result)
-}
-
-fn pct(bp: i64) -> String {
-    format!("{}%", (bp as f64) / 100.0)
 }
 
 #[tauri::command]
