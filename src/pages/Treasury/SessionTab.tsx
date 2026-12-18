@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
 import { useConfirm } from "../../components/ConfirmProvider";
 import { btnGhost, btnPrimary, cardClass, inputClass, selectOnFocus } from "../../components/ui";
-import { formatDateTime, formatMoney } from "../../lib/format";
+import { formatDateTime, formatMoney, minorToInput } from "../../lib/format";
 import { api, type SessionSummary } from "../../services/api";
 import { useAuthStore } from "../../store/authStore";
 
@@ -62,6 +62,14 @@ export default function SessionTab() {
     api.listCashSessions().then((l) => setHistory(l.filter((x) => x.status === "closed"))).catch(() => undefined);
   }, []);
   useEffect(load, [load]);
+
+  // تعبئة تلقائية للمبلغ المتوقع عند إغلاق الوردية، لمن يملك "view_cost" فقط (المدير/المالك):
+  // بيوفّر وقت العد لو مطابق، والكاشير (بدون هذه الصلاحية) يفضل يكتب الرقم بنفسه بالكامل حفاظًا
+  // على مبدأ "الجرد الأعمى" (منع كتابة نفس رقم المتوقع لإخفاء عجز حقيقي).
+  useEffect(() => {
+    if (canSeeExpected && cur && counted === "") setCounted(minorToInput(cur.expectedCashMinor));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cur?.id, canSeeExpected]);
 
   async function run(fn: () => Promise<unknown>, ok: string) {
     try {

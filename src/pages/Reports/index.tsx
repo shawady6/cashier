@@ -61,6 +61,9 @@ export default function ReportsPage() {
   const [range, setRange] = useState<DateRange>(presetRange("today"));
   const [sort, setSort] = useState("profit");
   const [error, setError] = useState<string | null>(null);
+  // أول تحميل للصفحة بيفضل من غير أي بيانات لحد ما الرد يوصل، وده كان بيظهر وكأن الصفحة فاضية/معطوبة.
+  // بعد أول تحميل (ناجح أو فشل) بنوقف عرض الهيكل العظمي، وأي تحديث لاحق (تغيير تاب/فترة) يفضل سلس.
+  const [initialLoading, setInitialLoading] = useState(true);
   const [sales, setSales] = useState<SalesReport | null>(null);
   const [products, setProducts] = useState<ProductProfitRow[]>([]);
   const [purchases, setPurchases] = useState<PurchasesReport | null>(null);
@@ -72,15 +75,14 @@ export default function ReportsPage() {
   const load = useCallback(() => {
     setError(null);
     const fail = (e: unknown) => setError(String(e));
-    if (tab === "sales") api.reportSales(range).then(setSales).catch(fail);
-    if (tab === "products") api.reportProductProfit(range, sort, 200).then(setProducts).catch(fail);
-    if (tab === "purchases") api.reportPurchases(range).then(setPurchases).catch(fail);
-    if (tab === "pnl") api.reportProfitLoss(range).then(setPnl).catch(fail);
-    if (tab === "debts") api.reportDebts().then(setDebts).catch(fail);
-    if (tab === "inventory") {
-      api.reportInventory().then(setInv).catch(fail);
-      api.lowStockReport().then(setLow).catch(fail);
-    }
+    let p: Promise<unknown>;
+    if (tab === "sales") p = api.reportSales(range).then(setSales).catch(fail);
+    else if (tab === "products") p = api.reportProductProfit(range, sort, 200).then(setProducts).catch(fail);
+    else if (tab === "purchases") p = api.reportPurchases(range).then(setPurchases).catch(fail);
+    else if (tab === "pnl") p = api.reportProfitLoss(range).then(setPnl).catch(fail);
+    else if (tab === "debts") p = api.reportDebts().then(setDebts).catch(fail);
+    else p = Promise.all([api.reportInventory().then(setInv).catch(fail), api.lowStockReport().then(setLow).catch(fail)]);
+    void p.finally(() => setInitialLoading(false));
   }, [tab, range, sort]);
   useEffect(load, [load]);
 
@@ -102,7 +104,7 @@ export default function ReportsPage() {
   async function exportNow(kind: CsvKind) {
     try {
       setError(null);
-      setSaved(await api.saveReportCsv(kind, range));
+      setSaved(await api.saveReportCsv(kind, range, sort));
     } catch (e) {
       setError(String(e));
     }
@@ -111,7 +113,7 @@ export default function ReportsPage() {
   async function exportXlsxNow(kind: CsvKind) {
     try {
       setError(null);
-      setSaved(await api.saveReportXlsx(kind, range));
+      setSaved(await api.saveReportXlsx(kind, range, sort));
     } catch (e) {
       setError(String(e));
     }
@@ -125,11 +127,18 @@ export default function ReportsPage() {
   // الفترة بتاعة preset (زي "اليوم" أو "آخر 7 أيام") ما تفضلش مثبتة على وقت فتح
   // الصفحة: لو الصفحة فضلت مفتوحة من يوم لليوم اللي بعده وبعدين رجع المستخدم
   // للتاب، لازم تتحدّث تلقائيًا بدل ما تفضل بتعرض بيانات يوم قديم باسم "اليوم".
+  // وكمان لو الصفحة فضلت مفتوحة وفي الفوكس طول الليل (كاشير ناسي تابّة التقارير مفتوحة)، لازم "اليوم"
+  // يتحدّث لوحده كل فترة، مش بس لما المستخدم يرجع للتبويبة (visibilitychange وحدها ما كانتش كافية).
   useEffect(() => {
     if (preset === "custom") return;
-    const onVisible = () => { if (document.visibilityState === "visible") setRange(presetRange(preset)); };
+    const refresh = () => setRange(presetRange(preset));
+    const onVisible = () => { if (document.visibilityState === "visible") refresh(); };
+    const interval = window.setInterval(refresh, 5 * 60 * 1000);
     document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [preset]);
 
   return (
@@ -176,12 +185,23 @@ export default function ReportsPage() {
         {tab === "purchases" && <button className={btnGhost} onClick={() => void exportNow("purchases_products")}><Download size={16} /> تصدير الأصناف</button>}
       </div>
 
-      {tab === "sales" && sales && <SalesTab sales={sales} />}
-      {tab === "products" && <ProductsTab products={products} sort={sort} />}
-      {tab === "purchases" && purchases && <PurchasesTab purchases={purchases} />}
-      {tab === "pnl" && pnl && <PnlTab pnl={pnl} />}
-      {tab === "debts" && debts && <DebtsTab debts={debts} />}
-      {tab === "inventory" && inv && <InventoryTab inv={inv} low={low} />}
+      {initialLoading ? (
+        <div className="animate-pulse space-y-3" aria-label="جارٍ التحميل...">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-20 rounded-lg bg-slate-200 dark:bg-slate-800" />)}
+          </div>
+          <div className="h-48 rounded-lg bg-slate-200 dark:bg-slate-800" />
+        </div>
+      ) : (
+        <>
+          {tab === "sales" && sales && <SalesTab sales={sales} />}
+          {tab === "products" && <ProductsTab products={products} sort={sort} />}
+          {tab === "purchases" && purchases && <PurchasesTab purchases={purchases} />}
+          {tab === "pnl" && pnl && <PnlTab pnl={pnl} />}
+          {tab === "debts" && debts && <DebtsTab debts={debts} />}
+          {tab === "inventory" && inv && <InventoryTab inv={inv} low={low} />}
+        </>
+      )}
     </div>
   );
 }

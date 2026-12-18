@@ -115,10 +115,11 @@ fn open_in_explorer(_path: &std::path::Path) -> Result<(), AppError> {
 }
 
 /// يحفظ تقرير CSV (UTF-8 مع BOM ليفتح بالعربية في Excel) داخل مجلد Reports الثابت.
+/// `sort` يُستخدم فقط مع "product_profit" (يطابق الترتيب المختار في الشاشة)، ويُتجاهل لبقية الأنواع.
 #[tauri::command]
-pub async fn save_report_csv(app: AppHandle, state: State<'_, AppState>, kind: String, range: Range) -> Result<SavedFile, AppError> {
+pub async fn save_report_csv(app: AppHandle, state: State<'_, AppState>, kind: String, range: Range, sort: Option<String>) -> Result<SavedFile, AppError> {
     crate::commands::guard(&state, "save_report_csv").await?;
-    let body = reports::csv::export_csv(&state.db, &kind, &range).await?;
+    let body = reports::csv::export_csv(&state.db, &kind, &range, sort.as_deref().unwrap_or("profit")).await?;
     let dir = files::ensure(documents(&app).as_deref(), &state.data_dir, AppFolder::Reports)?;
     let base = format!("{}_{}_{}", kind, range.date_from.as_deref().unwrap_or("all"), range.date_to.as_deref().unwrap_or("all"));
     let path = files::unique_path(&dir, &base, "csv");
@@ -129,9 +130,9 @@ pub async fn save_report_csv(app: AppHandle, state: State<'_, AppState>, kind: S
 
 /// يحفظ تقرير Excel حقيقي (.xlsx) داخل مجلد Reports الثابت.
 #[tauri::command]
-pub async fn save_report_xlsx(app: AppHandle, state: State<'_, AppState>, kind: String, range: Range) -> Result<SavedFile, AppError> {
+pub async fn save_report_xlsx(app: AppHandle, state: State<'_, AppState>, kind: String, range: Range, sort: Option<String>) -> Result<SavedFile, AppError> {
     crate::commands::guard(&state, "save_report_xlsx").await?;
-    let bytes = reports::xlsx::export_xlsx(&state.db, &kind, &range).await?;
+    let bytes = reports::xlsx::export_xlsx(&state.db, &kind, &range, sort.as_deref().unwrap_or("profit")).await?;
     let dir = files::ensure(documents(&app).as_deref(), &state.data_dir, AppFolder::Reports)?;
     let base = format!("{}_{}_{}", kind, range.date_from.as_deref().unwrap_or("all"), range.date_to.as_deref().unwrap_or("all"));
     let path = files::unique_path(&dir, &base, "xlsx");

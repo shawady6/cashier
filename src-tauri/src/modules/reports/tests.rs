@@ -271,14 +271,48 @@ async fn csv_export_has_decimal_money_escaping_and_unknown_kinds_fail() {
     let p = product(&pool, "=سكر, \"أبيض\"", "10", "15").await;
     stock(&pool, &p, "100", "10").await;
     sales::checkout(&pool, &cart(&p, "10", "150", None, None)).await.unwrap();
-    let daily = export_csv(&pool, "sales_daily", &today()).await.unwrap();
+    let daily = export_csv(&pool, "sales_daily", &today(), "profit").await.unwrap();
     let lines: Vec<&str> = daily.trim_end().split("\r\n").collect();
-    assert_eq!(lines.len(), 2);
+    // القسم الأول (جدول الأيام): رأس + صف يوم واحد. بعده سطر فاصل فاضي، ثم قسم "حسب طريقة الدفع"
+    // (عنوان + رأس + صف نقدي)، ثم فاصل فاضي، ثم قسم "مبيعات كل موظف" (عنوان + رأس بدون صفوف لأن
+    // البيع هنا بلا كاشير مسجَّل).
     assert!(lines[0].starts_with("اليوم,"));
     assert!(lines[1].ends_with(",1,150.00,0.00,0.00,150.00,100.00,50.00"));
-    let prof = export_csv(&pool, "product_profit", &today()).await.unwrap();
+    assert_eq!(lines[2], "");
+    assert_eq!(lines[3], "حسب طريقة الدفع");
+    assert_eq!(lines[4], "الطريقة,مقبوض,مرتجع");
+    assert!(lines[5].starts_with("نقدي,"));
+    assert_eq!(lines[6], "");
+    assert_eq!(lines[7], "مبيعات كل موظف");
+    assert_eq!(lines[8], "الموظف,الفواتير,الإجمالي,الخصومات,المرتجعات,الصافي");
+    let prof = export_csv(&pool, "product_profit", &today(), "profit").await.unwrap();
     assert!(prof.contains("\"'=سكر, \"\"أبيض\"\"\",,10,150.00,100.00,50.00,33.33"), "{prof}");
-    assert!(export_csv(&pool, "nope", &today()).await.is_err());
+    assert!(export_csv(&pool, "nope", &today(), "profit").await.is_err());
+}
+
+#[tokio::test]
+async fn product_profit_csv_export_honors_the_selected_sort_not_always_profit() {
+    // قبل الإصلاح كان تصدير "ربحية الأصناف" مثبّتًا دايمًا على sort="profit" بغض النظر عمّا
+    // يختاره المستخدم في الشاشة (الأعلى ربحًا/إيرادًا/الأكثر مبيعًا). هنا منتجين ترتيبهما يختلف
+    // باختلاف المعيار: "ب" أعلى ربحًا، و"أ" أعلى كمية مباعة.
+    let pool = memory_pool().await;
+    let a = product(&pool, "أ", "10", "15").await;
+    let b = product(&pool, "ب", "5", "20").await;
+    stock(&pool, &a, "100", "10").await;
+    stock(&pool, &b, "100", "5").await;
+    let sa = sales::checkout(&pool, &cart(&a, "10", "150", None, None)).await.unwrap();
+    sales::checkout(&pool, &cart(&b, "4", "80", None, None)).await.unwrap();
+    refund(&pool, &sa.sale_id, "5").await;
+
+    let by_profit = export_csv(&pool, "product_profit", &today(), "profit").await.unwrap();
+    let by_profit_rows: Vec<&str> = by_profit.trim_end().split("\r\n").skip(1).collect();
+    assert!(by_profit_rows[0].starts_with("ب,"), "{by_profit}");
+    assert!(by_profit_rows[1].starts_with("أ,"), "{by_profit}");
+
+    let by_qty = export_csv(&pool, "product_profit", &today(), "qty").await.unwrap();
+    let by_qty_rows: Vec<&str> = by_qty.trim_end().split("\r\n").skip(1).collect();
+    assert!(by_qty_rows[0].starts_with("أ,"), "{by_qty}");
+    assert!(by_qty_rows[1].starts_with("ب,"), "{by_qty}");
 }
 
 #[tokio::test]
@@ -297,7 +331,7 @@ async fn low_stock_report_and_csv_list_items_at_or_under_reorder_point() {
     assert_eq!(low.len(), 1);
     assert_eq!(low[0].product_id, low_id);
 
-    let csv = export_csv(&pool, "low_stock", &today()).await.unwrap();
+    let csv = export_csv(&pool, "low_stock", &today(), "profit").await.unwrap();
     assert!(csv.contains("زيت تحت الحد"));
     assert!(!csv.contains("أرز فوق الحد"));
 }

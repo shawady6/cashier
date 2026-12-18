@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
+import { useConfirm } from "../../components/ConfirmProvider";
 import Modal from "../../components/Modal";
 import { btnGhost, btnPrimary, inputClass, selectOnFocus } from "../../components/ui";
 import { formatDateTime, formatMoney, formatQty } from "../../lib/format";
@@ -7,6 +8,7 @@ import { api, LEDGER_PAYMENT_METHODS, ledgerMethodLabel, type LedgerPaymentMetho
 import { statusLabel } from "./index";
 
 export default function PurchaseView({ id, onClose, startConfirm = false }: { id: string; onClose: () => void; startConfirm?: boolean }) {
+  const confirm = useConfirm();
   const [d, setD] = useState<PurchaseDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -103,7 +105,7 @@ export default function PurchaseView({ id, onClose, startConfirm = false }: { id
                 <select className={`${inputClass} w-32`} value={payMethod} onChange={(e) => setPayMethod(e.target.value as LedgerPaymentMethod)}>
                   {LEDGER_PAYMENT_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
                 </select>
-                <button className={btnPrimary} disabled={!payAmount.trim()} onClick={() => run(async () => { await api.addSupplierPayment({ purchaseId: d.header.id, method: payMethod, amount: payAmount }); setPayAmount(""); }, "تم تسجيل الدفعة")}>تسجيل</button>
+                <button className={btnPrimary} disabled={!payAmount.trim()} onClick={() => { void confirm(`تسجيل دفعة بقيمة ${payAmount} للمورد ${d.header.supplierName}؟`, { confirmLabel: "تسجيل" }).then((ok) => { if (ok) run(async () => { await api.addSupplierPayment({ purchaseId: d.header.id, method: payMethod, amount: payAmount }); setPayAmount(""); }, "تم تسجيل الدفعة"); }); }}>تسجيل</button>
               </div>
             )}
             {!showReturn
@@ -119,7 +121,7 @@ export default function PurchaseView({ id, onClose, startConfirm = false }: { id
 
         {isDraft && !confirming && (
           <div className="flex justify-end gap-2">
-            <button className={btnGhost} onClick={() => run(async () => { await api.cancelPurchaseDraft(d.header.id); onClose(); }, "تم الإلغاء")}>إلغاء المسودة</button>
+            <button className={btnGhost} onClick={() => { void confirm("إلغاء مسودة فاتورة الشراء هذه؟ لا يمكن التراجع.", { danger: true, confirmLabel: "إلغاء المسودة" }).then((ok) => { if (ok) run(async () => { await api.cancelPurchaseDraft(d.header.id); onClose(); }, "تم الإلغاء"); }); }}>إلغاء المسودة</button>
             <button className={btnPrimary} onClick={() => setConfirming(true)}>استلام</button>
           </div>
         )}

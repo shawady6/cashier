@@ -1,6 +1,7 @@
 import { FileText, Pencil, Plus, Printer, Wallet } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Alert from "../../components/Alert";
+import { useConfirm } from "../../components/ConfirmProvider";
 import Modal from "../../components/Modal";
 import PageHeader from "../../components/PageHeader";
 import IconBtn, { IconBtnRow } from "../../components/IconBtn";
@@ -12,6 +13,7 @@ const empty: CustomerInput = { nameAr: "", phone: "", address: "", notes: "", cr
 const kindLabel = { sale: "فاتورة آجل", payment: "سداد", return: "مرتجع" } as const;
 
 export default function CustomersPage() {
+  const confirm = useConfirm();
   const [rows, setRows] = useState<Customer[]>([]);
   const [edit, setEdit] = useState<CustomerInput | null>(null);
   const [pay, setPay] = useState<Customer | null>(null);
@@ -75,7 +77,16 @@ export default function CustomersPage() {
                 <td className="p-3">{c.nameAr}{c.isActive ? "" : " (موقوف)"}</td>
                 <td className="p-3 text-end" dir="ltr">{c.phone}</td>
                 <td className="p-3">{c.creditLimitMinor > 0 ? formatMoney(c.creditLimitMinor) : "بلا حد"}</td>
-                <td className={`p-3 font-semibold ${c.balanceMinor > 0 ? "text-red-600" : ""}`}>{formatMoney(c.balanceMinor)}</td>
+                <td className={`p-3 font-semibold ${c.balanceMinor > 0 ? "text-red-600" : ""}`}>
+                  {formatMoney(c.balanceMinor)}
+                  {c.creditLimitMinor > 0 && c.balanceMinor >= c.creditLimitMinor * 0.8 && (
+                    <span
+                      className={`ms-2 rounded px-1.5 py-0.5 text-xs font-normal ${c.balanceMinor >= c.creditLimitMinor ? "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300" : "bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300"}`}
+                    >
+                      {c.balanceMinor >= c.creditLimitMinor ? "تجاوز الحد" : "قريب من الحد"}
+                    </span>
+                  )}
+                </td>
                 <td className="p-3 text-end whitespace-nowrap">
                   <IconBtnRow>
                     <IconBtn label="كشف حساب" onClick={() => api.customerStatement(c.id).then(setStmt).catch((e) => setError(String(e)))}><FileText size={16} /></IconBtn>
@@ -113,11 +124,14 @@ export default function CustomersPage() {
             onSubmit={(e) => {
               e.preventDefault();
               const c = pay;
-              void run(
-                () => api.addCustomerPayment({ customerId: c.id, method: payMethod, amount: payAmount }),
-                () => { setPay(null); setReceipt({ customer: c, amount: payAmount, method: payMethod, at: new Date().toISOString() }); },
-                "تم تسجيل السداد",
-              );
+              void confirm(`تسجيل سداد بقيمة ${payAmount} من ${c.nameAr}؟`, { confirmLabel: "تسجيل" }).then((ok) => {
+                if (!ok) return;
+                void run(
+                  () => api.addCustomerPayment({ customerId: c.id, method: payMethod, amount: payAmount }),
+                  () => { setPay(null); setReceipt({ customer: c, amount: payAmount, method: payMethod, at: new Date().toISOString() }); },
+                  "تم تسجيل السداد",
+                );
+              });
             }}
           >
             {error && <Alert kind="error">{error}</Alert>}

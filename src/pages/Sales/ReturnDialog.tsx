@@ -8,11 +8,14 @@ import ApprovalDialog from "../../components/ApprovalDialog";
 import { api, type OverrideInput, type SaleDetail } from "../../services/api";
 
 const REASONS = ["عيب في المنتج", "طلب العميل", "مقاس/لون غير مناسب", "خطأ في الفاتورة", "أخرى"];
+const DEFECT_REASON = REASONS[0];
 
 /** المرتجع يُنشئ سجلات عكسية جديدة ولا يعدّل الفاتورة. المبلغ المسترد يحسبه Rust. */
 export default function ReturnDialog({ sale, onDone, onClose }: { sale: SaleDetail; onDone: (cashRefund: number, credit: number, no: string) => void; onClose: () => void }) {
   const [qtys, setQtys] = useState<Record<string, string>>({});
-  const [damaged, setDamaged] = useState<Record<string, boolean>>({});
+  // undefined = لسه المستخدم ما لمسش الخانة دي، فبتتبع السبب تلقائيًا (تالف لو "عيب في المنتج").
+  // لو المستخدم غيّرها يدويًا بتتثبت على اختياره حتى لو السبب اتغيّر بعدين.
+  const [damaged, setDamaged] = useState<Record<string, boolean | undefined>>({});
   // طريقة الاسترداد تبدأ بطريقة الدفع الأصلية للفاتورة (أول دفعة مسجّلة)
   const [method, setMethod] = useState<"cash" | "card">(
     sale.payments.find((p) => p.method === "cash" || p.method === "card")?.method === "card" ? "card" : "cash",
@@ -45,7 +48,7 @@ export default function ReturnDialog({ sale, onDone, onClose }: { sale: SaleDeta
   async function submit(approval?: OverrideInput) {
     const items = Object.entries(qtys)
       .filter(([, q]) => q.trim() !== "" && q.trim() !== "0")
-      .map(([saleItemId, qty]) => ({ saleItemId, qty, restock: !damaged[saleItemId] }));
+      .map(([saleItemId, qty]) => ({ saleItemId, qty, restock: !(damaged[saleItemId] ?? reason === DEFECT_REASON) }));
     if (items.length === 0) return setError("حدّد كمية بند واحد على الأقل");
     setBusy(true);
     setError(null);
@@ -101,7 +104,7 @@ export default function ReturnDialog({ sale, onDone, onClose }: { sale: SaleDeta
                       <label className="flex items-center gap-1 text-slate-600 dark:text-slate-300">
                         <input
                           type="checkbox"
-                          checked={!!damaged[i.id]}
+                          checked={damaged[i.id] ?? reason === DEFECT_REASON}
                           onChange={(e) => setDamaged({ ...damaged, [i.id]: e.target.checked })}
                         />
                         تالف
