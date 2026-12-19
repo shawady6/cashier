@@ -52,7 +52,7 @@ export default function ConfirmProvider({ children }: { children: ReactNode }) {
             <button type="button" className={btnGhost} onClick={() => settle(false)}>إلغاء</button>
             <button
               type="button"
-              className={state.options?.danger ? "rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700" : btnPrimary}
+              className={state.options?.danger ? "rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-[box-shadow,background-color] hover:bg-red-700 hover:shadow" : btnPrimary}
               onClick={() => settle(true)}
               autoFocus
             >

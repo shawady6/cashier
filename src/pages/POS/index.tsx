@@ -1,10 +1,10 @@
-import { Minus, PauseCircle, PercentCircle, Plus, Printer, RotateCcw, Trash2, Undo2, Wallet, X } from "lucide-react";
+import { CheckCircle2, Minus, PauseCircle, PercentCircle, Plus, Printer, Receipt, RotateCcw, ScanLine, Trash2, Undo2, Wallet, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Alert from "../../components/Alert";
 import { useConfirm } from "../../components/ConfirmProvider";
 import Modal from "../../components/Modal";
 import ReceiptDialog from "../../components/ReceiptDialog";
-import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
+import { btnGhost, btnPrimary, cardClass, inputClass, toneBadgeClass } from "../../components/ui";
 import { formatBigUnitStock, formatMoney, formatQty, formatTime } from "../../lib/format";
 import { isThermal, printSaleThermal, shouldOpenDrawer } from "../../lib/printing";
 import { scannerConfig, useGlobalScan } from "../../lib/scanner";
@@ -124,6 +124,9 @@ export default function PosPage() {
             <tbody>
               {!hasItems && (
                 <tr><td colSpan={7} className="px-4 py-16 text-center text-slate-500">
+                  <span className={`mx-auto mb-3 flex size-12 items-center justify-center rounded-full ${toneBadgeClass.teal}`}>
+                    <ScanLine size={22} />
+                  </span>
                   السلة فارغة. امسح الباركود أو ابحث عن منتج ({keys.search}).
                 </td></tr>
               )}
@@ -188,7 +191,10 @@ export default function PosPage() {
       </div>
 
       <aside className={`${cardClass} flex flex-col gap-3 p-4`}>
-        <h3 className="font-semibold">ملخص الفاتورة</h3>
+        <h3 className="flex items-center gap-2 font-semibold">
+          <span className={`flex size-7 items-center justify-center rounded-lg ${toneBadgeClass.teal}`}><Receipt size={15} /></span>
+          ملخص الفاتورة
+        </h3>
         <dl className="space-y-2 text-sm">
           <div className="flex justify-between"><dt>الإجمالي قبل الخصم</dt><dd>{formatMoney(cart.quote?.subtotal ?? 0)}</dd></div>
           <div className="flex justify-between"><dt>خصم البنود</dt><dd>-{formatMoney(cart.quote?.itemDiscount ?? 0)}</dd></div>
@@ -265,6 +271,9 @@ export default function PosPage() {
       {done && (
         <Modal title="تم البيع بنجاح" onClose={() => { setDone(null); focusSearch(); }}>
           <div className="space-y-4 text-center">
+            <span className={`mx-auto flex size-14 items-center justify-center rounded-full ${toneBadgeClass.emerald}`}>
+              <CheckCircle2 size={28} />
+            </span>
             <div className="text-sm text-slate-500">رقم الفاتورة <span dir="ltr" className="font-semibold">{done.invoiceNo}</span></div>
             <div className="text-2xl font-bold">{formatMoney(done.total)}</div>
             {done.change > 0 && (

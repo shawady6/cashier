@@ -29,11 +29,11 @@ export default function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`my-6 flex w-full flex-col ${wide ? "max-w-4xl" : "max-w-lg"} ${footer ? "max-h-[88vh]" : ""} rounded-xl bg-white shadow-xl dark:bg-slate-800`}
+        className={`my-6 flex w-full flex-col ${wide ? "max-w-4xl" : "max-w-lg"} ${footer ? "max-h-[88vh]" : ""} rounded-2xl bg-white shadow-xl dark:bg-slate-800`}
       >
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3 dark:border-slate-700">
           <h3 className="font-semibold">{title}</h3>
-          <button onClick={onClose} aria-label="إغلاق" className="rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-700">
+          <button onClick={onClose} aria-label="إغلاق" className="rounded-lg p-1.5 transition-colors hover:bg-slate-100 dark:hover:bg-slate-700">
             <X size={18} />
           </button>
         </div>
