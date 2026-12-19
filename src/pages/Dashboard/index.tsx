@@ -1,9 +1,22 @@
-import { AlertTriangle, Plus, ShoppingCart, Truck, Wallet } from "lucide-react";
+import {
+  AlertTriangle,
+  Banknote,
+  Boxes,
+  Coins,
+  LineChart,
+  Plus,
+  Receipt,
+  ShoppingCart,
+  Sparkles,
+  Truck,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import PageHeader from "../../components/PageHeader";
 import StatCard from "../../components/StatCard";
-import { btnGhost, btnPrimary, cardClass } from "../../components/ui";
+import { cardClass, cardInteractiveClass, toneBadgeClass, type Tone } from "../../components/ui";
 import { formatBp, formatMoney, formatQty } from "../../lib/format";
 import { useAuthStore } from "../../store/authStore";
 import {
@@ -91,6 +104,18 @@ export default function Dashboard() {
     return { date, sales: row?.totalMinor ?? 0, profit: row?.profitMinor ?? 0 };
   });
   const maxBar = Math.max(1, ...week.map((w) => Math.max(w.sales, w.profit)));
+  // اتجاه بسيط (أعلى/أقل من أمس) يتحط جنب الـ hint في بطاقات الملخص بدل أرقام مجرّدة.
+  const trendOf = (t?: number, y?: number): "up" | "down" | undefined => (t === undefined || y === undefined || t === y ? undefined : t > y ? "up" : "down");
+
+  const greeting = now.getHours() < 12 ? "صباح الخير" : now.getHours() < 17 ? "يومك سعيد" : "مساء الخير";
+  const todayLabel = now.toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "long" });
+
+  const quickActions: { to: string; label: string; icon: LucideIcon; tone: Tone }[] = [
+    { to: "/pos", label: "فاتورة بيع جديدة", icon: ShoppingCart, tone: "teal" },
+    { to: "/purchases", label: "فاتورة شراء", icon: Truck, tone: "sky" },
+    { to: "/products", label: "إضافة منتج", icon: Plus, tone: "violet" },
+    { to: "/expenses", label: "تسجيل مصروف", icon: Wallet, tone: "rose" },
+  ];
 
   const staleSession = d.session && ymd(new Date(d.session.openedAt)) !== ymd(now);
   const alerts: { to: string; text: string; tone: "warn" | "info" }[] = [];
@@ -102,13 +127,19 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="الرئيسية" />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <PageHeader title="الرئيسية" description={`${greeting} 👋 — ${todayLabel}`} />
+      </div>
 
-      <div className="flex flex-wrap gap-2">
-        <Link to="/pos" className={btnPrimary}><ShoppingCart size={16} /> فاتورة بيع جديدة</Link>
-        <Link to="/purchases" className={btnGhost}><Truck size={16} /> فاتورة شراء</Link>
-        <Link to="/products" className={btnGhost}><Plus size={16} /> إضافة منتج</Link>
-        <Link to="/expenses" className={btnGhost}><Wallet size={16} /> تسجيل مصروف</Link>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {quickActions.map((a) => (
+          <Link key={a.to} to={a.to} className={`${cardInteractiveClass} flex flex-col items-center gap-2 p-4 text-center`}>
+            <span className={`flex size-11 items-center justify-center rounded-xl ${toneBadgeClass[a.tone]}`}>
+              <a.icon size={20} />
+            </span>
+            <span className="text-sm font-semibold">{a.label}</span>
+          </Link>
+        ))}
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -117,31 +148,47 @@ export default function Dashboard() {
             label="مبيعات اليوم (بعد المرتجعات)"
             value={d.today ? formatMoney(d.today.netSalesMinor) : "…"}
             hint={d.yesterday ? `أمس: ${formatMoney(d.yesterday.netSalesMinor)}` : undefined}
+            icon={Banknote}
+            tone="teal"
+            trend={trendOf(d.today?.netSalesMinor, d.yesterday?.netSalesMinor)}
           />
         )}
         {canReports && (
-          <StatCard label="عدد الفواتير" value={d.today ? d.today.invoices.toLocaleString("en-US") : "…"} hint={d.yesterday ? `أمس: ${d.yesterday.invoices.toLocaleString("en-US")}` : undefined} />
+          <StatCard
+            label="عدد الفواتير"
+            value={d.today ? d.today.invoices.toLocaleString("en-US") : "…"}
+            hint={d.yesterday ? `أمس: ${d.yesterday.invoices.toLocaleString("en-US")}` : undefined}
+            icon={Receipt}
+            tone="sky"
+            trend={trendOf(d.today?.invoices, d.yesterday?.invoices)}
+          />
         )}
         {canReports && canViewCost && (
           <StatCard
             label="ربح اليوم"
             value={d.today ? `${formatMoney(d.today.profitMinor)} (${formatBp(d.today.marginBp)})` : "…"}
             hint={d.yesterday ? `أمس: ${formatMoney(d.yesterday.profitMinor)}` : undefined}
+            icon={LineChart}
+            tone="emerald"
+            trend={trendOf(d.today?.profitMinor, d.yesterday?.profitMinor)}
           />
         )}
-        {canReports && canViewCost && <StatCard label="مصروفات اليوم" value={d.pnl ? formatMoney(d.pnl.expensesMinor) : "…"} />}
+        {canReports && canViewCost && <StatCard label="مصروفات اليوم" value={d.pnl ? formatMoney(d.pnl.expensesMinor) : "…"} icon={Wallet} tone="rose" />}
         {canSeeExpected ? (
-          <StatCard label="النقدية المتوقعة في الدرج" value={d.session ? formatMoney(d.session.expectedCashMinor) : "لا توجد وردية مفتوحة"} />
+          <StatCard label="النقدية المتوقعة في الدرج" value={d.session ? formatMoney(d.session.expectedCashMinor) : "لا توجد وردية مفتوحة"} icon={Coins} tone="violet" />
         ) : (
-          <StatCard label="حالة الوردية" value={d.session ? "مفتوحة" : "لا توجد وردية مفتوحة"} />
+          <StatCard label="حالة الوردية" value={d.session ? "مفتوحة" : "لا توجد وردية مفتوحة"} icon={Coins} tone="violet" />
         )}
-        {canReports && canViewCost && <StatCard label="قيمة المخزون" value={d.inventory ? formatMoney(d.inventory.totalValueMinor) : "…"} />}
+        {canReports && canViewCost && <StatCard label="قيمة المخزون" value={d.inventory ? formatMoney(d.inventory.totalValueMinor) : "…"} icon={Boxes} tone="amber" />}
       </div>
 
       {canReports && (
         <div className="grid gap-4 lg:grid-cols-3">
           <section className={`${cardClass} p-4 lg:col-span-2`}>
-            <h3 className="mb-3 font-semibold">آخر 7 أيام</h3>
+            <h3 className="mb-3 flex items-center gap-2 font-semibold">
+              <span className={`flex size-7 items-center justify-center rounded-lg ${toneBadgeClass.teal}`}><LineChart size={15} /></span>
+              آخر 7 أيام
+            </h3>
             <div className="flex h-44 items-end gap-3" role="img" aria-label="مبيعات وأرباح آخر 7 أيام">
               {week.map((w) => (
                 <div key={ymd(w.date)} className="flex flex-1 flex-col items-center gap-1">
@@ -161,14 +208,22 @@ export default function Dashboard() {
 
           {canViewCost && (
             <section className={`${cardClass} p-4`}>
-              <h3 className="mb-3 font-semibold">الأكثر مبيعًا اليوم</h3>
+              <h3 className="mb-3 flex items-center gap-2 font-semibold">
+                <span className={`flex size-7 items-center justify-center rounded-lg ${toneBadgeClass.amber}`}><Sparkles size={15} /></span>
+                الأكثر مبيعًا اليوم
+              </h3>
               {d.top.length === 0 ? (
                 <p className="text-sm text-slate-500">لا مبيعات بعد اليوم</p>
               ) : (
                 <ol className="space-y-2 text-sm">
                   {d.top.map((p, i) => (
                     <li key={`${p.productId}-${p.variantId ?? ""}`} className="flex items-center justify-between gap-2">
-                      <span>{(i + 1).toLocaleString("en-US")}. {p.nameAr}{p.variantName ? ` - ${p.variantName}` : ""}</span>
+                      <span className="flex items-center gap-2">
+                        <span className={`flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${i === 0 ? "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300" : "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300"}`}>
+                          {(i + 1).toLocaleString("en-US")}
+                        </span>
+                        {p.nameAr}{p.variantName ? ` - ${p.variantName}` : ""}
+                      </span>
                       <span className="text-slate-500">{formatQty(p.qtyBaseMilli)}</span>
                     </li>
                   ))}
@@ -181,12 +236,15 @@ export default function Dashboard() {
 
       {alerts.length > 0 && (
         <section className={`${cardClass} p-4`}>
-          <h3 className="mb-3 font-semibold">تحتاج انتباهك</h3>
-          <ul className="space-y-2 text-sm">
+          <h3 className="mb-3 flex items-center gap-2 font-semibold">
+            <span className={`flex size-7 items-center justify-center rounded-lg ${toneBadgeClass.amber}`}><AlertTriangle size={15} /></span>
+            تحتاج انتباهك
+          </h3>
+          <ul className="space-y-1.5 text-sm">
             {alerts.map((a) => (
               <li key={a.to + a.text}>
-                <Link to={a.to} className="flex items-center gap-2 rounded-lg p-2 hover:bg-slate-50 dark:hover:bg-slate-700/40">
-                  <AlertTriangle size={16} className={a.tone === "warn" ? "text-amber-500" : "text-slate-400"} />
+                <Link to={a.to} className="flex items-center gap-2 rounded-xl p-2 transition-colors hover:bg-slate-50 dark:hover:bg-slate-700/40">
+                  <span className={`size-2 shrink-0 rounded-full ${a.tone === "warn" ? "bg-amber-500" : "bg-sky-400"}`} />
                   {a.text}
                 </Link>
               </li>
