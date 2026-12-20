@@ -1,10 +1,11 @@
-import { Eye, Pencil, Plus } from "lucide-react";
+import { Eye, Pencil, Plus, Truck } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import Alert from "../../components/Alert";
+import Badge from "../../components/Badge";
 import PageHeader from "../../components/PageHeader";
 import IconBtn, { IconBtnRow } from "../../components/IconBtn";
-import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
+import { btnGhost, btnPrimary, cardClass, inputClass, toneBadgeClass } from "../../components/ui";
 import { formatMoney } from "../../lib/format";
 import { api, type LowStockRow, type PurchaseRow } from "../../services/api";
 import PurchaseEditor from "./PurchaseEditor";
@@ -50,7 +51,7 @@ export default function PurchasesPage() {
       <PageHeader title="المشتريات" />
       {error && <Alert kind="error">{error}</Alert>}
       {pending > 0 && (
-        <div className="mb-3 flex items-center justify-between rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
+        <div className="mb-3 flex items-center justify-between rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
           <span>عندك {pending} {pending === 1 ? "فاتورة شراء مسودة" : "فواتير شراء مسودة"} لم تُضف للمخزن</span>
           <button className={btnGhost} onClick={() => setStatus("draft")}>عرض المسودات</button>
         </div>
@@ -85,23 +86,32 @@ export default function PurchasesPage() {
             </tr>
           </thead>
           <tbody>
-            {visibleRows.length === 0 && <tr><td colSpan={9} className="p-6 text-center text-slate-400">لا توجد فواتير شراء.</td></tr>}
+            {visibleRows.length === 0 && (
+              <tr><td colSpan={9} className="p-10 text-center text-slate-400">
+                <span className={`mx-auto mb-2 flex size-11 items-center justify-center rounded-full ${toneBadgeClass.slate}`}><Truck size={20} /></span>
+                لا توجد فواتير شراء.
+              </td></tr>
+            )}
             {visibleRows.map((p) => {
               const outstanding = outstandingOf(p);
               return (
                 <tr key={p.id} className="border-t border-slate-100 dark:border-slate-700">
                   <td className="p-3 text-end" dir="ltr">{p.purchaseNo}</td><td className="p-3">{p.supplierName}</td><td className="p-3">{p.supplierInvoiceNo}</td>
                   <td className="p-3">
-                    {p.status === "draft"
-                      ? <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">مسودة — لم تُضف للمخزن</span>
-                      : statusLabel[p.status] ?? p.status}
+                    {p.status === "draft" ? (
+                      <Badge tone="amber">مسودة — لم تُضف للمخزن</Badge>
+                    ) : p.status === "cancelled" ? (
+                      <Badge tone="rose">{statusLabel[p.status] ?? p.status}</Badge>
+                    ) : (
+                      <Badge tone="emerald">{statusLabel[p.status] ?? p.status}</Badge>
+                    )}
                   </td><td className="p-3">{formatMoney(p.totalMinor)}</td>
                   <td className="p-3">{formatMoney(p.paidMinor)}</td>
                   <td className="p-3">
                     {outstanding > 0 ? (
                       <span className="font-semibold text-red-700 dark:text-red-400">{formatMoney(outstanding)}</span>
                     ) : (
-                      <span className="text-emerald-700 dark:text-emerald-400">مسدّدة</span>
+                      <Badge tone="emerald">مسدّدة</Badge>
                     )}
                   </td>
                   <td className="p-3">{formatMoney(p.returnedMinor)}</td>

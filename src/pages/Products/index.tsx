@@ -1,10 +1,11 @@
-import { Archive, ArchiveRestore, Boxes, FileUp, Pencil, Plus, Search } from "lucide-react";
+import { Archive, ArchiveRestore, Boxes, FileUp, Package, Pencil, Plus, Search } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
+import Badge from "../../components/Badge";
 import Combobox from "../../components/Combobox";
 import { useConfirm } from "../../components/ConfirmProvider";
 import PageHeader from "../../components/PageHeader";
-import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
+import { btnGhost, btnPrimary, cardClass, inputClass, toneBadgeClass } from "../../components/ui";
 import IconBtn, { IconBtnRow } from "../../components/IconBtn";
 import { formatMoney, formatQty } from "../../lib/format";
 import {
@@ -227,7 +228,10 @@ export default function ProductsPage() {
           </thead>
           <tbody>
             {products.length === 0 && (
-              <tr><td colSpan={10} className="px-4 py-10 text-center text-slate-500">لا توجد منتجات مطابقة</td></tr>
+              <tr><td colSpan={10} className="px-4 py-14 text-center text-slate-500">
+                <span className={`mx-auto mb-2 flex size-11 items-center justify-center rounded-full ${toneBadgeClass.slate}`}><Package size={20} /></span>
+                لا توجد منتجات مطابقة
+              </td></tr>
             )}
             {products.map((p) => (
               <tr key={p.id} className={`border-t border-slate-100 dark:border-slate-700 ${p.archived ? "opacity-60" : ""}`}>
@@ -261,10 +265,10 @@ export default function ProductsPage() {
                   {formatQty(p.stockQty)}
                 </td>
                 <td className="px-4 py-2">
-                  {p.archived ? <span className="text-slate-500">مؤرشف</span>
-                    : p.isActive ? <span className="text-teal-700">نشط</span>
-                    : <span className="text-amber-600">غير نشط</span>}
-                  {p.minStockQty > 0 && <div className="text-xs text-slate-500">حد الطلب: {formatQty(p.minStockQty)}</div>}
+                  {p.archived ? <Badge tone="slate">مؤرشف</Badge>
+                    : p.isActive ? <Badge tone="teal">نشط</Badge>
+                    : <Badge tone="amber">غير نشط</Badge>}
+                  {p.minStockQty > 0 && <div className="mt-1 text-xs text-slate-500">حد الطلب: {formatQty(p.minStockQty)}</div>}
                 </td>
                 <td className="px-2 text-end">
                   <IconBtnRow>

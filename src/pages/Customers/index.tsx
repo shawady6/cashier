@@ -1,11 +1,12 @@
-import { FileText, Pencil, Plus, Printer, Wallet } from "lucide-react";
+import { FileText, Pencil, Plus, Printer, Users, Wallet } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Alert from "../../components/Alert";
+import Badge from "../../components/Badge";
 import { useConfirm } from "../../components/ConfirmProvider";
 import Modal from "../../components/Modal";
 import PageHeader from "../../components/PageHeader";
 import IconBtn, { IconBtnRow } from "../../components/IconBtn";
-import { btnGhost, btnPrimary, cardClass, inputClass, selectOnFocus } from "../../components/ui";
+import { btnGhost, btnPrimary, cardClass, inputClass, selectOnFocus, toneBadgeClass } from "../../components/ui";
 import { formatDateTime, formatMoney, minorToInput } from "../../lib/format";
 import { api, LEDGER_PAYMENT_METHODS, ledgerMethodLabel, type Customer, type CustomerInput, type LedgerPaymentMethod, type Statement } from "../../services/api";
 
@@ -71,7 +72,12 @@ export default function CustomersPage() {
             <tr><th className="p-3 text-start">الاسم</th><th className="p-3 text-start">الهاتف</th><th className="p-3 text-start">الحد الائتماني</th><th className="p-3 text-start">المستحق</th><th /></tr>
           </thead>
           <tbody>
-            {filtered.length === 0 && <tr><td colSpan={5} className="p-6 text-center text-slate-400">لا يوجد عملاء مطابقون.</td></tr>}
+            {filtered.length === 0 && (
+              <tr><td colSpan={5} className="p-10 text-center text-slate-400">
+                <span className={`mx-auto mb-2 flex size-11 items-center justify-center rounded-full ${toneBadgeClass.slate}`}><Users size={20} /></span>
+                لا يوجد عملاء مطابقون.
+              </td></tr>
+            )}
             {filtered.map((c) => (
               <tr key={c.id} className="border-t border-slate-100 dark:border-slate-700">
                 <td className="p-3">{c.nameAr}{c.isActive ? "" : " (موقوف)"}</td>
@@ -80,10 +86,10 @@ export default function CustomersPage() {
                 <td className={`p-3 font-semibold ${c.balanceMinor > 0 ? "text-red-600" : ""}`}>
                   {formatMoney(c.balanceMinor)}
                   {c.creditLimitMinor > 0 && c.balanceMinor >= c.creditLimitMinor * 0.8 && (
-                    <span
-                      className={`ms-2 rounded px-1.5 py-0.5 text-xs font-normal ${c.balanceMinor >= c.creditLimitMinor ? "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300" : "bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300"}`}
-                    >
-                      {c.balanceMinor >= c.creditLimitMinor ? "تجاوز الحد" : "قريب من الحد"}
+                    <span className="ms-2 inline-block">
+                      <Badge tone={c.balanceMinor >= c.creditLimitMinor ? "rose" : "amber"}>
+                        {c.balanceMinor >= c.creditLimitMinor ? "تجاوز الحد" : "قريب من الحد"}
+                      </Badge>
                     </span>
                   )}
                 </td>

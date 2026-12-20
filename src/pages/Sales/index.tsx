@@ -1,10 +1,11 @@
-import { Eye } from "lucide-react";
+import { Eye, Receipt } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
+import Badge from "../../components/Badge";
 import Modal from "../../components/Modal";
 import PageHeader from "../../components/PageHeader";
 import ReceiptDialog from "../../components/ReceiptDialog";
-import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
+import { btnGhost, btnPrimary, cardClass, inputClass, toneBadgeClass } from "../../components/ui";
 import IconBtn, { IconBtnRow } from "../../components/IconBtn";
 import { formatDateTime, formatMoney, formatQty } from "../../lib/format";
 import { api, type SaleDetail, type SaleListItem } from "../../services/api";
@@ -54,6 +55,17 @@ export default function SalesPage() {
       ? [...new Set(methods.split(","))].map((m) => methodLabel[m] ?? m).join("، ")
       : "آجل بالكامل";
 
+  const quickRangeOf = (days: number) => {
+    const now = new Date();
+    const start = new Date(now);
+    start.setDate(start.getDate() - days);
+    return { from: isoDate(start), to: isoDate(now) };
+  };
+  const isActiveRange = (days: number) => { const r = quickRangeOf(days); return from === r.from && to === r.to; };
+
+  const statusBadge = (s: SaleListItem["paymentStatus"]) =>
+    s === "paid" ? <Badge tone="emerald">مدفوعة</Badge> : s === "partial" ? <Badge tone="amber">جزئي</Badge> : <Badge tone="rose">غير مدفوعة</Badge>;
+
   return (
     <div>
       <PageHeader title="المبيعات" description="الفواتير المكتملة لا تُعدَّل ولا تُحذف. التصحيح يتم بالمرتجعات." />
@@ -68,9 +80,9 @@ export default function SalesPage() {
           <input type="date" className={`${inputClass} mt-1`} value={to} onChange={(e) => setTo(e.target.value)} />
         </label>
         <div className="flex gap-2">
-          <button type="button" className={btnGhost} onClick={() => setQuickRange(0)}>اليوم</button>
-          <button type="button" className={btnGhost} onClick={() => setQuickRange(1)}>أمس</button>
-          <button type="button" className={btnGhost} onClick={() => setQuickRange(7)}>آخر أسبوع</button>
+          <button type="button" className={isActiveRange(0) ? `${btnGhost} ${toneBadgeClass.teal} border-transparent` : btnGhost} onClick={() => setQuickRange(0)}>اليوم</button>
+          <button type="button" className={isActiveRange(1) ? `${btnGhost} ${toneBadgeClass.teal} border-transparent` : btnGhost} onClick={() => setQuickRange(1)}>أمس</button>
+          <button type="button" className={isActiveRange(7) ? `${btnGhost} ${toneBadgeClass.teal} border-transparent` : btnGhost} onClick={() => setQuickRange(7)}>آخر أسبوع</button>
           {(from || to) && <button type="button" className={btnGhost} onClick={() => { setFrom(""); setTo(""); }}>مسح التاريخ</button>}
         </div>
       </div>
@@ -90,7 +102,12 @@ export default function SalesPage() {
             <th className="px-4 py-2 text-start">الكاشير</th><th className="w-16" />
           </tr></thead>
           <tbody>
-            {rows.length === 0 && <tr><td colSpan={10} className="px-4 py-10 text-center text-slate-500">لا توجد فواتير</td></tr>}
+            {rows.length === 0 && (
+              <tr><td colSpan={10} className="px-4 py-14 text-center text-slate-500">
+                <span className={`mx-auto mb-2 flex size-11 items-center justify-center rounded-full ${toneBadgeClass.slate}`}><Receipt size={20} /></span>
+                لا توجد فواتير
+              </td></tr>
+            )}
             {rows.map((r) => (
               <tr key={r.id} className="border-t border-slate-100 dark:border-slate-700">
                 <td className="px-4 py-2 text-end font-medium" dir="ltr">{r.invoiceNo}</td>
@@ -99,7 +116,7 @@ export default function SalesPage() {
                 <td className="px-4 py-2 font-semibold">{formatMoney(r.totalMinor)}</td>
                 <td className="px-4 py-2">{r.customerName ?? "—"}</td>
                 <td className="px-4 py-2">{r.returnedMinor > 0 ? <span className="text-amber-600">{formatMoney(r.returnedMinor)}</span> : "—"}</td>
-                <td className="px-4 py-2">{r.paymentStatus === "paid" ? "مدفوعة" : r.paymentStatus === "partial" ? "جزئي" : "غير مدفوعة"}</td>
+                <td className="px-4 py-2">{statusBadge(r.paymentStatus)}</td>
                 <td className="px-4 py-2">{paymentSummary(r.paymentMethods)}</td>
                 <td className="px-4 py-2">{r.cashierName ?? "—"}</td>
                 <td className="px-2 text-end"><IconBtnRow><IconBtn label="عرض" onClick={() => open(r.id)}><Eye size={16} /></IconBtn></IconBtnRow></td>
