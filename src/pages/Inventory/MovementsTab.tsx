@@ -1,5 +1,7 @@
+import { ArrowLeftRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import Alert from "../../components/Alert";
+import EmptyRow from "../../components/EmptyRow";
 import { cardClass, inputClass } from "../../components/ui";
 import { formatDateTime, formatMoney, formatQty } from "../../lib/format";
 import { api, type MovementRow } from "../../services/api";
@@ -45,7 +47,7 @@ export default function MovementsTab() {
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-slate-400">لا توجد حركات.</td></tr>}
+            {rows.length === 0 && <EmptyRow icon={ArrowLeftRight} label="لا توجد حركات." colSpan={7} />}
             {rows.map((m) => (
               <tr key={m.id} className="border-t border-slate-100 dark:border-slate-700">
                 <td className="p-3 whitespace-nowrap text-end" dir="ltr">{formatDateTime(m.createdAt)}</td>

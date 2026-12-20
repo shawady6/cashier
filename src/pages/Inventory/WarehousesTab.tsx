@@ -1,6 +1,8 @@
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus, Warehouse as WarehouseIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
+import Badge from "../../components/Badge";
+import EmptyRow from "../../components/EmptyRow";
 import Modal from "../../components/Modal";
 import IconBtn, { IconBtnRow } from "../../components/IconBtn";
 import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
@@ -41,11 +43,12 @@ export default function WarehousesTab() {
             <tr><th className="p-3 text-start">المخزن</th><th className="p-3 text-start">قيمة المخزون</th><th className="p-3 text-start">الحالة</th><th /></tr>
           </thead>
           <tbody>
+            {rows.length === 0 && <EmptyRow icon={WarehouseIcon} label="لا توجد مخازن." colSpan={4} />}
             {rows.map((w) => (
               <tr key={w.id} className="border-t border-slate-100 dark:border-slate-700">
                 <td className="p-3">{w.nameAr}{w.isDefault ? " (افتراضي)" : ""}</td>
                 <td className="p-3">{formatMoney(w.stockValueMinor)}</td>
-                <td className="p-3">{w.isActive ? "نشط" : "موقوف"}</td>
+                <td className="p-3">{w.isActive ? <Badge tone="teal">نشط</Badge> : <Badge tone="slate">موقوف</Badge>}</td>
                 <td className="p-3 text-end">
                   <IconBtnRow>
                     <IconBtn label="تعديل" onClick={() => { setError(null); setEdit({ id: w.id, nameAr: w.nameAr, isActive: w.isActive, isDefault: w.isDefault }); }}><Pencil size={16} /></IconBtn>

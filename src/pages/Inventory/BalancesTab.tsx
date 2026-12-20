@@ -1,6 +1,8 @@
+import { Boxes } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Alert from "../../components/Alert";
+import EmptyRow from "../../components/EmptyRow";
 import { cardClass, inputClass } from "../../components/ui";
 import { formatMoney, formatQty } from "../../lib/format";
 import { api, type BalancesReport, type LowStockRow, type Warehouse } from "../../services/api";
@@ -70,7 +72,7 @@ export default function BalancesTab({ initialLowOnly = false }: { initialLowOnly
           </thead>
           <tbody>
             {rows.length === 0 && (
-              <tr><td colSpan={5} className="p-6 text-center text-slate-400">{lowOnly ? "لا يوجد صنف ناقص." : "لا توجد أرصدة."}</td></tr>
+              <EmptyRow icon={Boxes} label={lowOnly ? "لا يوجد صنف ناقص." : "لا توجد أرصدة."} colSpan={5} />
             )}
             {rows.map((r) => (
               <tr key={`${r.warehouseId}-${r.productId}-${r.variantId ?? ""}`} className={`border-t border-slate-100 dark:border-slate-700 ${lowIds.has(r.productId) ? "bg-red-50 dark:bg-red-950/30" : ""}`}>

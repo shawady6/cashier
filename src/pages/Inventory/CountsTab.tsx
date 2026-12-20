@@ -1,6 +1,8 @@
-import { Eye, EyeOff, Pencil, Plus } from "lucide-react";
+import { ClipboardList, Eye, EyeOff, Pencil, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
+import Badge from "../../components/Badge";
+import EmptyRow from "../../components/EmptyRow";
 import Modal from "../../components/Modal";
 import IconBtn, { IconBtnRow } from "../../components/IconBtn";
 import { btnGhost, btnPrimary, cardClass, inputClass, selectOnFocus } from "../../components/ui";
@@ -98,11 +100,13 @@ export default function CountsTab() {
             <tr><th className="p-3 text-start">الرقم</th><th className="p-3 text-start">المخزن</th><th className="p-3 text-start">الحالة</th><th className="p-3 text-start">الأصناف</th><th className="p-3 text-start">التاريخ</th><th /></tr>
           </thead>
           <tbody>
-            {rows.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-slate-400">لا توجد عمليات جرد.</td></tr>}
+            {rows.length === 0 && <EmptyRow icon={ClipboardList} label="لا توجد عمليات جرد." colSpan={6} />}
             {rows.map((c) => (
               <tr key={c.id} className="border-t border-slate-100 dark:border-slate-700">
                 <td className="p-3 text-end" dir="ltr">{c.countNo}</td><td className="p-3">{c.warehouseName}</td>
-                <td className="p-3">{statusLabel[c.status] ?? c.status}</td><td className="p-3">{c.itemCount}</td>
+                <td className="p-3">
+                  <Badge tone={c.status === "finalized" ? "emerald" : c.status === "cancelled" ? "rose" : "amber"}>{statusLabel[c.status] ?? c.status}</Badge>
+                </td><td className="p-3">{c.itemCount}</td>
                 <td className="p-3 text-end" dir="ltr">{formatDateTime(c.createdAt)}</td>
                 <td className="p-3 text-end">
                   <IconBtnRow>

@@ -1,10 +1,11 @@
-import { FileText, Pencil, Plus, Printer } from "lucide-react";
+import { FileText, Pencil, Plus, Printer, Truck } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Alert from "../../components/Alert";
+import Badge from "../../components/Badge";
 import Modal from "../../components/Modal";
 import PageHeader from "../../components/PageHeader";
 import IconBtn, { IconBtnRow } from "../../components/IconBtn";
-import { btnGhost, btnPrimary, cardClass, inputClass } from "../../components/ui";
+import { btnGhost, btnPrimary, cardClass, inputClass, toneBadgeClass } from "../../components/ui";
 import { formatDateTime, formatMoney } from "../../lib/format";
 import { api, type Supplier, type SupplierInput, type SupplierStatement } from "../../services/api";
 
@@ -72,14 +73,17 @@ export default function SuppliersPage() {
           </thead>
           <tbody>
             {filtered.length === 0 && (
-              <tr><td colSpan={5} className="p-6 text-center text-slate-400">لا يوجد موردون مطابقون.</td></tr>
+              <tr><td colSpan={5} className="p-10 text-center text-slate-400">
+                <span className={`mx-auto mb-2 flex size-11 items-center justify-center rounded-full ${toneBadgeClass.slate}`}><Truck size={20} /></span>
+                لا يوجد موردون مطابقون.
+              </td></tr>
             )}
             {filtered.map((s) => (
               <tr key={s.id} className="border-t border-slate-100 dark:border-slate-700">
                 <td className="p-3">{s.nameAr}</td>
                 <td className="p-3 text-end" dir="ltr">{s.phone}</td>
                 <td className={`p-3 font-semibold ${s.balanceMinor > 0 ? "text-red-600" : ""}`}>{formatMoney(s.balanceMinor)}</td>
-                <td className="p-3">{s.isActive ? "نشط" : "موقوف"}</td>
+                <td className="p-3">{s.isActive ? <Badge tone="teal">نشط</Badge> : <Badge tone="slate">موقوف</Badge>}</td>
                 <td className="p-3 text-end">
                   <IconBtnRow>
                     <IconBtn label="كشف حساب" onClick={() => { setError(null); api.supplierStatement(s.id).then(setStmt).catch((e) => setError(String(e))); }}>

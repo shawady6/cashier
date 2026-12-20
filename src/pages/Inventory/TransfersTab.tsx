@@ -1,6 +1,7 @@
-import { Plus, Trash2 } from "lucide-react";
+import { ArrowRightLeft, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import Alert from "../../components/Alert";
+import EmptyRow from "../../components/EmptyRow";
 import ItemPicker from "../../components/ItemPicker";
 import Modal from "../../components/Modal";
 import { btnGhost, btnPrimary, cardClass, inputClass, selectOnFocus } from "../../components/ui";
@@ -69,7 +70,7 @@ export default function TransfersTab() {
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-slate-400">لا توجد تحويلات.</td></tr>}
+            {rows.length === 0 && <EmptyRow icon={ArrowRightLeft} label="لا توجد تحويلات." colSpan={6} />}
             {rows.map((t) => (
               <tr key={t.id} className="border-t border-slate-100 dark:border-slate-700">
                 <td className="p-3 text-end" dir="ltr">{t.transferNo}</td><td className="p-3">{t.fromName}</td><td className="p-3">{t.toName}</td>

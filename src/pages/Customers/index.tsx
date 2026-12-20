@@ -80,7 +80,10 @@ export default function CustomersPage() {
             )}
             {filtered.map((c) => (
               <tr key={c.id} className="border-t border-slate-100 dark:border-slate-700">
-                <td className="p-3">{c.nameAr}{c.isActive ? "" : " (موقوف)"}</td>
+                <td className="p-3">
+                  {c.nameAr}
+                  {!c.isActive && <span className="ms-2 inline-block"><Badge tone="slate">موقوف</Badge></span>}
+                </td>
                 <td className="p-3 text-end" dir="ltr">{c.phone}</td>
                 <td className="p-3">{c.creditLimitMinor > 0 ? formatMoney(c.creditLimitMinor) : "بلا حد"}</td>
                 <td className={`p-3 font-semibold ${c.balanceMinor > 0 ? "text-red-600" : ""}`}>
