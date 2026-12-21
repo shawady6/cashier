@@ -624,6 +624,9 @@ export const api = {
   removeProductImage: (id: string) => invoke<void>("remove_product_image", { id }),
   getProductImage: (id: string) => invoke<string | null>("get_product_image", { id }),
   searchSellables: (query: string) => invoke<Sellable[]>("search_sellables", { query }),
+  // لعمليات مخزنية داخلية (تحويل بين مخازن، جرد): كل وحدات الصنف المعرّفة
+  // (صغيرة وكبيرة)، بخلاف بحث الكاشير اللي بيقتصر على وحدات البيع فقط.
+  searchStockItems: (query: string) => invoke<Sellable[]>("search_stock_items", { query }),
   priceCart: (cart: CartInput) => invoke<CartQuote>("price_cart", { cart }),
   checkout: (cart: CartInput, approval?: OverrideInput | null) => invoke<CheckoutResult>("checkout", { cart, approval: approval ?? null }),
   listSales: (filter: { query?: string; dateFrom?: string; dateTo?: string; limit?: number }) =>

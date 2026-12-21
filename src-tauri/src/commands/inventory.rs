@@ -8,10 +8,19 @@ use crate::modules::inventory::counts::{self, CountDetail, CountInput, CountLine
 use crate::modules::inventory::reports::{self, BalanceFilter, BalancesReport, LowStockRow, MovementFilter, MovementRow};
 use crate::modules::inventory::transfers::{self, TransferInput, TransferRow};
 use crate::modules::inventory::warehouses::{self, Warehouse, WarehouseInput};
+use crate::modules::products::{self, Sellable};
 use crate::modules::purchasing::{
     purchases, returns, suppliers, PurchaseDetail, PurchaseFilter, PurchaseInput, PurchaseReturnInput, PurchaseRow,
     Supplier, SupplierInput, SupplierPaymentInput,
 };
+
+/// بحث صنف لعمليات مخزنية داخلية (تحويل بين مخازن، جرد) — بكل وحداته المعرّفة
+/// (صغيرة وكبيرة)، بخلاف بحث الكاشير اللي بيقتصر على وحدات البيع فقط.
+#[tauri::command]
+pub async fn search_stock_items(state: State<'_, AppState>, query: String) -> Result<Vec<Sellable>, AppError> {
+    crate::commands::guard(&state, "search_stock_items").await?;
+    products::search_stock_items(&state.db, &query, 40).await
+}
 
 #[tauri::command]
 pub async fn list_warehouses(state: State<'_, AppState>) -> Result<Vec<Warehouse>, AppError> {

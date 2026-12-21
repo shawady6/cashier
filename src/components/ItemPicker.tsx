@@ -2,8 +2,21 @@ import { useEffect, useState } from "react";
 import { api, type Sellable } from "../services/api";
 import { inputClass } from "./ui";
 
-/** بحث عن صنف (اسم/باركود/SKU) عبر Rust، ثم اختياره. */
-export default function ItemPicker({ onPick, placeholder }: { onPick: (s: Sellable) => void; placeholder?: string }) {
+/**
+ * بحث عن صنف (اسم/باركود/SKU) عبر Rust، ثم اختياره.
+ * افتراضيًا بيستخدم بحث الكاشير (وحدات البيع فقط). للعمليات المخزنية الداخلية
+ * (تحويل بين مخازن، جرد) مرّر `search={api.searchStockItems}` عشان تظهر كل
+ * وحدات الصنف (صغيرة وكبيرة) مش وحدات البيع بس.
+ */
+export default function ItemPicker({
+  onPick,
+  placeholder,
+  search = api.searchSellables,
+}: {
+  onPick: (s: Sellable) => void;
+  placeholder?: string;
+  search?: (query: string) => Promise<Sellable[]>;
+}) {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Sellable[]>([]);
 
@@ -14,13 +27,13 @@ export default function ItemPicker({ onPick, placeholder }: { onPick: (s: Sellab
     }
     let alive = true;
     const t = setTimeout(() => {
-      api.searchSellables(q).then((r) => alive && setHits(r)).catch(() => alive && setHits([]));
+      search(q).then((r) => alive && setHits(r)).catch(() => alive && setHits([]));
     }, 200);
     return () => {
       alive = false;
       clearTimeout(t);
     };
-  }, [q]);
+  }, [q, search]);
 
   return (
     <div className="relative">

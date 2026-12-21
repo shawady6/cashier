@@ -11,6 +11,6 @@ pub mod validate;
 mod tests;
 
 pub use model::*;
-pub use query::{count, create_unit, find_by_barcode, get, list, list_units, search_sellables};
+pub use query::{count, create_unit, find_by_barcode, get, list, list_units, search_sellables, search_stock_items};
 pub use import::{import_csv, ImportReport};
 pub use repo::{bulk_adjust_sale_price, save, set_archived};

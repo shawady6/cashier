@@ -143,6 +143,7 @@ pub fn run() {
             commands::open_app_folder,
             commands::adjust_stock,
             commands::adjust_stock_many,
+            commands::search_stock_items,
             commands::list_warehouses,
             commands::save_warehouse,
             commands::stock_balances,

@@ -98,6 +98,7 @@ export default function TransfersTab() {
               </label>
             </div>
             <ItemPicker
+              search={api.searchStockItems}
               onPick={(s) =>
                 setLines((ls) => [
                   ...ls,

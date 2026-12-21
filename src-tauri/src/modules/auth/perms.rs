@@ -144,6 +144,7 @@ pub const COMMAND_POLICY: &[(&str, Rule)] = &[
     // المخزون
     ("adjust_stock", Rule::Perm("inventory")),
     ("adjust_stock_many", Rule::Perm("inventory")),
+    ("search_stock_items", Rule::Perm("inventory")),
     ("list_warehouses", Rule::Login),
     ("save_warehouse", Rule::Perm("inventory")),
     ("stock_balances", Rule::Perm("inventory")),

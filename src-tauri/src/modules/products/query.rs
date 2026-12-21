@@ -276,9 +276,10 @@ struct SellableRow {
     allows_decimal: bool,
 }
 
-/// بحث الكاشير: منتجات نشطة وغير مؤرشفة، والمنتج ذو المتغيرات يظهر كمتغيرات.
-/// يطابق الاسم (مُطبَّعًا) أو SKU أو الباركود.
-pub async fn search_sellables(pool: &SqlitePool, query: &str, limit: i64) -> Result<Vec<Sellable>, AppError> {
+/// الجزء المشترك بين بحث الكاشير وبحث العمليات المخزنية: نفس مطابقة الاسم/SKU/الباركود
+/// على المنتجات النشطة وغير المؤرشفة، والمنتج ذو المتغيرات يظهر كمتغيرات. الفرق بين
+/// الاستخدامين في كيفية بناء قائمة الوحدات بعد كده (انظر `search_sellables` و`search_stock_items`).
+async fn find_sellable_rows(pool: &SqlitePool, query: &str, limit: i64) -> Result<Vec<SellableRow>, AppError> {
     let mut qb: QueryBuilder<Sqlite> = QueryBuilder::new(
         "SELECT * FROM ( \
            SELECT p.id AS product_id, NULL AS variant_id, p.name_ar, NULL AS variant_name, p.sku, \
@@ -309,7 +310,14 @@ pub async fn search_sellables(pool: &SqlitePool, query: &str, limit: i64) -> Res
             .push(" ESCAPE '\\'))");
     }
     qb.push(" ORDER BY s.name_ar, s.variant_name LIMIT ").push_bind(limit.clamp(1, 100));
-    let rows = qb.build_query_as::<SellableRow>().fetch_all(pool).await?;
+    Ok(qb.build_query_as::<SellableRow>().fetch_all(pool).await?)
+}
+
+/// بحث الكاشير: منتجات نشطة وغير مؤرشفة، والمنتج ذو المتغيرات يظهر كمتغيرات.
+/// يطابق الاسم (مُطبَّعًا) أو SKU أو الباركود. قائمة الوحدات هنا مقصورة على
+/// "وحدات البيع" المعرّفة للمنتج (is_sale_unit)، لأن الاستخدام هنا بيع فعلي بسعر.
+pub async fn search_sellables(pool: &SqlitePool, query: &str, limit: i64) -> Result<Vec<Sellable>, AppError> {
+    let rows = find_sellable_rows(pool, query, limit).await?;
     let code = ascii_digits(query.trim());
 
     let mut out = Vec::with_capacity(rows.len());
@@ -365,6 +373,42 @@ pub async fn search_sellables(pool: &SqlitePool, query: &str, limit: i64) -> Res
             product_id: r.product_id, variant_id: r.variant_id, name_ar: r.name_ar, variant_name: r.variant_name,
             sku: r.sku, barcode: r.barcode, sale_price: r.sale_price, stock_qty: r.stock_qty,
             base_unit_id: r.base_unit_id, base_unit_name: r.base_unit_name, allows_decimal: r.allows_decimal, units, matched_unit_id, default_unit_id,
+        });
+    }
+    Ok(out)
+}
+
+/// بحث للعمليات المخزنية الداخلية (تحويل بين مخازن، جرد، تسوية حركة) — نفس مطابقة
+/// البحث في `search_sellables`، لكن قائمة الوحدات هنا كل الوحدات المعرّفة للمنتج
+/// (الوحدة الأساسية + كل وحدات `product_units` بلا تصفية بـ"وحدة بيع"/"وحدة شراء")،
+/// لأن التحويل/الجرد حركة مخزنية بالكمية فقط وليس بيعًا بسعر، فيصح يُحوَّل بأي وحدة
+/// معرّفة للمنتج (صغيرة أو كبيرة) بغض النظر عن تصنيفها كوحدة بيع.
+pub async fn search_stock_items(pool: &SqlitePool, query: &str, limit: i64) -> Result<Vec<Sellable>, AppError> {
+    let rows = find_sellable_rows(pool, query, limit).await?;
+
+    let mut out = Vec::with_capacity(rows.len());
+    for r in rows {
+        let mut units: Vec<SellUnit> = vec![SellUnit {
+            unit_id: r.base_unit_id.clone(),
+            name_ar: r.base_unit_name.clone(),
+            factor_micro: 1_000_000,
+            allows_decimal: r.allows_decimal,
+            sale_price_minor: None,
+        }];
+        units.extend(
+            sqlx::query_as::<_, SellUnit>(
+                "SELECT pu.unit_id, u.name_ar, pu.factor_micro, u.allows_decimal, pu.sale_price_minor FROM product_units pu \
+                 JOIN units u ON u.id = pu.unit_id WHERE pu.product_id = ?1 ORDER BY pu.factor_micro",
+            )
+            .bind(&r.product_id)
+            .fetch_all(pool)
+            .await?,
+        );
+        out.push(Sellable {
+            product_id: r.product_id, variant_id: r.variant_id, name_ar: r.name_ar, variant_name: r.variant_name,
+            sku: r.sku, barcode: r.barcode, sale_price: r.sale_price, stock_qty: r.stock_qty,
+            base_unit_id: r.base_unit_id.clone(), base_unit_name: r.base_unit_name, allows_decimal: r.allows_decimal,
+            units, matched_unit_id: None, default_unit_id: r.base_unit_id,
         });
     }
     Ok(out)
