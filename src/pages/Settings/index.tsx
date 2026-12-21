@@ -1,5 +1,7 @@
+import { Receipt, Search, Settings2, Store, Users, Wrench, Printer, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import PageHeader from "../../components/PageHeader";
+import SettingsGroup from "../../components/SettingsGroup";
 import Tabs from "../../components/Tabs";
 import AuditSection from "./AuditSection";
 import SecuritySection from "./SecuritySection";
@@ -17,11 +19,41 @@ import { useSettingsStore } from "../../store/settingsStore";
 const inputClass =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900";
 
-// دمجنا 10 أقسام (Accordion طويل) في 5 تبويبات أفقية حسب الاستخدام الفعلي، بدل
+// دمجنا 10 أقسام (Accordion طويل) في تبويبات أفقية حسب الاستخدام الفعلي، بدل
 // التصنيف القديم (عادي/متقدم) اللي كان بيحط حاجات بيستخدمها التاجر يوميًا (الطابعة،
 // السكانر) تحت اسم "متقدم" المخيف. كل الحفظ الفوري (checkboxes/selects) زي ما هو،
 // والحقول النصية بقت تتحفظ تلقائيًا عند الخروج من الحقل بدل زرار حفظ منفصل لكل قسم.
-type TabId = "store" | "pos" | "users" | "maintenance" | "other";
+// بعد ملاحظة إن تبويب واحد كان بيجمع الكاشير + الطابعة + الدرج + السكانر مع بعض
+// (أقسام كتير جوه تبويب واحد)، اتقسم لتبويبين: "الكاشير" لوحده و"الأجهزة" لوحدها،
+// وكل تبويب بقى له أيقونة واضحة بدل الاعتماد على الاسم بس.
+type TabId = "store" | "pos" | "hardware" | "users" | "maintenance" | "other";
+
+/** فهرس بحث مبسّط: كلمات مفتاحية شائعة لكل إعداد تقود لتبويبه، للمساعدة في إيجاد إعداد معيّن بسرعة. */
+const SEARCH_INDEX: { label: string; tab: TabId }[] = [
+  { label: "اسم المتجر", tab: "store" },
+  { label: "العنوان", tab: "store" },
+  { label: "هاتف المتجر", tab: "store" },
+  { label: "الرقم الضريبي", tab: "store" },
+  { label: "نوع النشاط", tab: "store" },
+  { label: "تقريب السعر", tab: "store" },
+  { label: "المخزون السالب", tab: "store" },
+  { label: "خصم الكمية", tab: "store" },
+  { label: "وردية الخزينة", tab: "store" },
+  { label: "إعدادات الكاشير", tab: "pos" },
+  { label: "الإيصال", tab: "pos" },
+  { label: "الطابعة", tab: "hardware" },
+  { label: "دُرج الكاش", tab: "hardware" },
+  { label: "الباركود سكانر", tab: "hardware" },
+  { label: "المستخدمون", tab: "users" },
+  { label: "الصلاحيات", tab: "users" },
+  { label: "كلمة المرور", tab: "users" },
+  { label: "النسخ الاحتياطي والاستعادة", tab: "maintenance" },
+  { label: "التحديثات", tab: "maintenance" },
+  { label: "سجل التدقيق", tab: "maintenance" },
+  { label: "ترتيب القائمة الجانبية", tab: "other" },
+  { label: "تصفير بيانات التجربة", tab: "other" },
+  { label: "حول البرنامج", tab: "other" },
+];
 
 export default function SettingsPage() {
   const settings = useSettingsStore((s) => s.settings);
@@ -77,12 +109,13 @@ export default function SettingsPage() {
   const tabs = useMemo(
     () =>
       [
-        canSettings && { id: "store" as const, label: "المتجر والفوترة" },
-        (canSettings || canAdvanced) && { id: "pos" as const, label: "الكاشير والهاردوير" },
-        { id: "users" as const, label: "المستخدمون والأمان" },
-        (canBackup || canAdvanced || canAudit) && { id: "maintenance" as const, label: "الصيانة" },
-        { id: "other" as const, label: "أخرى" },
-      ].filter((t): t is { id: TabId; label: string } => !!t),
+        canSettings && { id: "store" as const, label: "المتجر والفوترة", icon: Store },
+        canSettings && { id: "pos" as const, label: "الكاشير", icon: Receipt },
+        canAdvanced && { id: "hardware" as const, label: "الأجهزة", icon: Printer },
+        { id: "users" as const, label: "المستخدمون والأمان", icon: Users },
+        (canBackup || canAdvanced || canAudit) && { id: "maintenance" as const, label: "الصيانة", icon: Wrench },
+        { id: "other" as const, label: "النظام", icon: Settings2 },
+      ].filter((t): t is { id: TabId; label: string; icon: LucideIcon } => !!t),
     [canSettings, canAdvanced, canBackup, canAudit],
   );
 
@@ -105,6 +138,19 @@ export default function SettingsPage() {
     }
   }
 
+  // بحث سريع عن اسم إعداد معيّن بدل تقليب التبويبات يدويًا للعثور عليه.
+  const [query, setQuery] = useState("");
+  const matches = useMemo(() => {
+    const q = query.trim();
+    if (!q) return [];
+    return SEARCH_INDEX.filter((e) => e.label.includes(q) && tabs.some((t) => t.id === e.tab));
+  }, [query, tabs]);
+
+  function jumpTo(tabId: TabId) {
+    changeTab(tabId);
+    setQuery("");
+  }
+
   return (
     <div className="max-w-3xl space-y-3">
       <PageHeader title="الإعدادات" />
@@ -117,12 +163,38 @@ export default function SettingsPage() {
         </div>
       )}
 
+      <div className="relative">
+        <Search size={16} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <input
+          className={`${inputClass} ps-9`}
+          placeholder="دوّر على إعداد (مثلاً: الطابعة، كلمة المرور، النسخ الاحتياطي)…"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        {matches.length > 0 && (
+          <div className="absolute z-10 mt-1 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-md dark:border-slate-700 dark:bg-slate-800">
+            {matches.map((m) => (
+              <button
+                key={m.label}
+                type="button"
+                className="block w-full px-3 py-2 text-start text-sm hover:bg-slate-50 dark:hover:bg-slate-700"
+                onClick={() => jumpTo(m.tab)}
+              >
+                {m.label}
+                <span className="ms-2 text-xs text-slate-400">
+                  {tabs.find((t) => t.id === m.tab)?.label}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
       <Tabs tabs={tabs} value={active} onChange={changeTab} />
 
       {active === "store" && canSettings && (
         <div className="space-y-4">
-          <div className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-700">
-            <div className="font-semibold">بيانات المتجر</div>
+          <SettingsGroup title="بيانات المتجر" icon={Store} tone="teal">
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block text-sm">
                 اسم المتجر
@@ -163,10 +235,9 @@ export default function SettingsPage() {
                 />
               </label>
             </div>
-          </div>
+          </SettingsGroup>
 
-          <div className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-700">
-            <div className="font-semibold">نوع النشاط وقواعد البيع</div>
+          <SettingsGroup title="نوع النشاط وقواعد البيع" icon={Wrench} tone="amber">
             <label className="block text-sm">
               نوع النشاط
               <select
@@ -223,39 +294,35 @@ export default function SettingsPage() {
                 إلزام فتح وردية خزينة قبل أي بيع أو حركة مالية
               </label>
             </div>
-          </div>
+          </SettingsGroup>
         </div>
       )}
 
-      {active === "pos" && (
+      {active === "pos" && canSettings && (
         <div className="space-y-4">
-          {canSettings && (
-            <div className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-700">
-              <div className="font-semibold">الكاشير والإيصال</div>
-              <PosSettings />
-            </div>
-          )}
-          {canAdvanced && (
-            <>
-              <PrinterPanel />
-              <DrawerPanel />
-              <ScannerPanel />
-            </>
-          )}
+          <SettingsGroup title="الكاشير والإيصال" icon={Receipt} tone="sky">
+            <PosSettings />
+          </SettingsGroup>
+        </div>
+      )}
+
+      {active === "hardware" && canAdvanced && (
+        <div className="space-y-4">
+          <PrinterPanel />
+          <DrawerPanel />
+          <ScannerPanel />
         </div>
       )}
 
       {active === "users" && (
         <div className="space-y-4">
-          <div className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-700">
-            <div className="font-semibold">حسابي والأمان</div>
+          <SettingsGroup title="حسابي والأمان" icon={Users} tone="violet">
             <SecuritySection />
-          </div>
+          </SettingsGroup>
           {canUsers && (
-            <div className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-700">
-              <div className="font-semibold">المستخدمون والصلاحيات</div>
+            <SettingsGroup title="المستخدمون والصلاحيات" icon={Users} tone="teal">
               <UsersSection />
-            </div>
+            </SettingsGroup>
           )}
         </div>
       )}
@@ -263,37 +330,32 @@ export default function SettingsPage() {
       {active === "maintenance" && (
         <div className="space-y-4">
           {canBackup && (
-            <div className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-700">
-              <div className="font-semibold">النسخ الاحتياطي والاستعادة</div>
+            <SettingsGroup title="النسخ الاحتياطي والاستعادة" icon={Wrench} tone="emerald">
               <BackupSection />
-            </div>
+            </SettingsGroup>
           )}
           {canAdvanced && <UpdatesPanel />}
           {canAudit && (
-            <div className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-700">
-              <div className="font-semibold">سجل التدقيق</div>
+            <SettingsGroup title="سجل التدقيق" icon={Search} tone="slate">
               <AuditSection />
-            </div>
+            </SettingsGroup>
           )}
         </div>
       )}
 
       {active === "other" && (
         <div className="space-y-4">
-          <div className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-700">
-            <div className="font-semibold">ترتيب القائمة الجانبية</div>
+          <SettingsGroup title="ترتيب القائمة الجانبية" icon={Settings2} tone="sky">
             <NavOrderSection />
-          </div>
+          </SettingsGroup>
           {canOwnerReset && (
-            <div className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-700">
-              <div className="font-semibold">تصفير بيانات التجربة</div>
+            <SettingsGroup title="تصفير بيانات التجربة" icon={Wrench} tone="rose">
               <FactoryResetSection />
-            </div>
+            </SettingsGroup>
           )}
-          <div className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-700">
-            <div className="font-semibold">حول البرنامج</div>
+          <SettingsGroup title="حول البرنامج" icon={Settings2} tone="slate">
             <AboutSection />
-          </div>
+          </SettingsGroup>
         </div>
       )}
     </div>

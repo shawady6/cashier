@@ -1,8 +1,10 @@
 import { listen } from "@tauri-apps/api/event";
+import { Barcode, Printer, RefreshCw, Wallet } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import Modal from "../../components/Modal";
 import Alert from "../../components/Alert";
 import { receiptSettings } from "../../components/Receipt";
+import SettingsGroup from "../../components/SettingsGroup";
 import { btnGhost, btnPrimary, inputClass } from "../../components/ui";
 import { formatDate } from "../../lib/format";
 import { renderTestPage } from "../../lib/receiptRaster";
@@ -27,15 +29,6 @@ function useSave() {
     [updateMany],
   );
   return { msg, setMsg, save };
-}
-
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-700">
-      <div className="font-semibold">{title}</div>
-      {children}
-    </div>
-  );
 }
 
 export function PrinterPanel() {
@@ -77,7 +70,7 @@ export function PrinterPanel() {
   }
 
   return (
-    <Group title="طابعة الإيصالات">
+    <SettingsGroup title="طابعة الإيصالات" icon={Printer}>
       {msg && <Alert kind={msg.ok ? "ok" : "error"}>{msg.text}</Alert>}
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm">
@@ -142,7 +135,7 @@ export function PrinterPanel() {
           تحديث القائمة
         </button>
       </div>
-    </Group>
+    </SettingsGroup>
   );
 }
 
@@ -165,7 +158,7 @@ export function DrawerPanel() {
   }
 
   return (
-    <Group title="دُرج الكاش">
+    <SettingsGroup title="دُرج الكاش" icon={Wallet}>
       {msg && <Alert kind={msg.ok ? "ok" : "error"}>{msg.text}</Alert>}
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm">
@@ -187,7 +180,7 @@ export function DrawerPanel() {
       <button type="button" className={btnPrimary} disabled={busy || !settings.printer_name} onClick={() => void test()}>
         فتح الدُرج الآن
       </button>
-    </Group>
+    </SettingsGroup>
   );
 }
 
@@ -250,7 +243,7 @@ export function ScannerPanel() {
   }
 
   return (
-    <Group title="الباركود سكانر">
+    <SettingsGroup title="الباركود سكانر" icon={Barcode}>
       {msg && <Alert kind={msg.ok ? "ok" : "error"}>{msg.text}</Alert>}
       <label className="block text-sm">
         اختبار القراءة (امسح أي باركود هنا)
@@ -289,7 +282,7 @@ export function ScannerPanel() {
       <button type="button" className={btnGhost} onClick={() => void saveNumbers()}>
         حفظ إعدادات السكانر
       </button>
-    </Group>
+    </SettingsGroup>
   );
 }
 
@@ -351,7 +344,7 @@ export function UpdatesPanel() {
   const pct = progress?.total ? Math.min(100, Math.round((progress.downloaded / progress.total) * 100)) : null;
 
   return (
-    <Group title="التحديثات">
+    <SettingsGroup title="التحديثات" icon={RefreshCw}>
       {msg && <Alert kind={msg.ok ? "ok" : "error"}>{msg.text}</Alert>}
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="text-sm">
@@ -412,7 +405,7 @@ export function UpdatesPanel() {
           </div>
         </Modal>
       )}
-    </Group>
+    </SettingsGroup>
   );
 }
 
