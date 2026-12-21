@@ -316,11 +316,11 @@ export default function SettingsPage() {
 
       {active === "users" && (
         <div className="space-y-4">
-          <SettingsGroup title="حسابي والأمان" icon={Users} tone="violet">
+          <SettingsGroup title="حسابي والأمان" icon={Users} tone="violet" collapsible defaultOpen={false}>
             <SecuritySection />
           </SettingsGroup>
           {canUsers && (
-            <SettingsGroup title="المستخدمون والصلاحيات" icon={Users} tone="teal">
+            <SettingsGroup title="المستخدمون والصلاحيات" icon={Users} tone="teal" collapsible defaultOpen={false}>
               <UsersSection />
             </SettingsGroup>
           )}
@@ -330,13 +330,13 @@ export default function SettingsPage() {
       {active === "maintenance" && (
         <div className="space-y-4">
           {canBackup && (
-            <SettingsGroup title="النسخ الاحتياطي والاستعادة" icon={Wrench} tone="emerald">
+            <SettingsGroup title="النسخ الاحتياطي والاستعادة" icon={Wrench} tone="emerald" collapsible defaultOpen={false}>
               <BackupSection />
             </SettingsGroup>
           )}
-          {canAdvanced && <UpdatesPanel />}
+          {canAdvanced && <UpdatesPanel collapsible defaultOpen={false} />}
           {canAudit && (
-            <SettingsGroup title="سجل التدقيق" icon={Search} tone="slate">
+            <SettingsGroup title="سجل التدقيق" icon={Search} tone="slate" collapsible defaultOpen={false}>
               <AuditSection />
             </SettingsGroup>
           )}
@@ -345,15 +345,15 @@ export default function SettingsPage() {
 
       {active === "other" && (
         <div className="space-y-4">
-          <SettingsGroup title="ترتيب القائمة الجانبية" icon={Settings2} tone="sky">
+          <SettingsGroup title="ترتيب القائمة الجانبية" icon={Settings2} tone="sky" collapsible defaultOpen={false}>
             <NavOrderSection />
           </SettingsGroup>
           {canOwnerReset && (
-            <SettingsGroup title="تصفير بيانات التجربة" icon={Wrench} tone="rose">
+            <SettingsGroup title="تصفير بيانات التجربة" icon={Wrench} tone="rose" collapsible defaultOpen={false}>
               <FactoryResetSection />
             </SettingsGroup>
           )}
-          <SettingsGroup title="حول البرنامج" icon={Settings2} tone="slate">
+          <SettingsGroup title="حول البرنامج" icon={Settings2} tone="slate" collapsible defaultOpen={false}>
             <AboutSection />
           </SettingsGroup>
         </div>

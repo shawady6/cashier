@@ -290,7 +290,7 @@ function formatMb(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toLocaleString("en-US", { maximumFractionDigits: 1 })} م.ب`;
 }
 
-export function UpdatesPanel() {
+export function UpdatesPanel({ collapsible, defaultOpen }: { collapsible?: boolean; defaultOpen?: boolean } = {}) {
   const settings = useSettingsStore((s) => s.settings);
   const { msg, setMsg, save } = useSave();
   const [info, setInfo] = useState<UpdateInfo | null>(null);
@@ -344,7 +344,7 @@ export function UpdatesPanel() {
   const pct = progress?.total ? Math.min(100, Math.round((progress.downloaded / progress.total) * 100)) : null;
 
   return (
-    <SettingsGroup title="التحديثات" icon={RefreshCw}>
+    <SettingsGroup title="التحديثات" icon={RefreshCw} collapsible={collapsible} defaultOpen={defaultOpen}>
       {msg && <Alert kind={msg.ok ? "ok" : "error"}>{msg.text}</Alert>}
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="text-sm">
