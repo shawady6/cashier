@@ -69,6 +69,33 @@ pub async fn balances(pool: &SqlitePool, f: &BalanceFilter) -> Result<BalancesRe
     Ok(BalancesReport { rows, total_value_minor: total })
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ItemBalance {
+    /// الكمية المتاحة بالوحدة الأساسية × 1000 (0 لو مفيش صف رصيد أصلًا).
+    pub qty_milli: i64,
+}
+
+/// رصيد صنف واحد في مخزن واحد — للعرض فقط قبل تنفيذ عملية (مثلاً "المتاح" في
+/// شاشة التحويل بين المخازن)، وليس جزءًا من أي عملية مالية/مخزنية مؤثرة، فمافيش
+/// داعي لقفل صف أو transaction هنا.
+pub async fn item_balance(
+    pool: &SqlitePool,
+    warehouse_id: &str,
+    product_id: &str,
+    variant_id: Option<&str>,
+) -> Result<ItemBalance, AppError> {
+    let row: Option<(i64,)> = sqlx::query_as(
+        "SELECT qty_milli FROM stock_balances WHERE warehouse_id = ?1 AND product_id = ?2 AND variant_id IS ?3",
+    )
+    .bind(warehouse_id)
+    .bind(product_id)
+    .bind(variant_id)
+    .fetch_optional(pool)
+    .await?;
+    Ok(ItemBalance { qty_milli: row.map(|(q,)| q).unwrap_or(0) })
+}
+
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MovementFilter {

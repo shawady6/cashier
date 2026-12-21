@@ -627,6 +627,10 @@ export const api = {
   // لعمليات مخزنية داخلية (تحويل بين مخازن، جرد): كل وحدات الصنف المعرّفة
   // (صغيرة وكبيرة)، بخلاف بحث الكاشير اللي بيقتصر على وحدات البيع فقط.
   searchStockItems: (query: string) => invoke<Sellable[]>("search_stock_items", { query }),
+  // رصيد صنف واحد في مخزن واحد (بالوحدة الأساسية × 1000) — للعرض قبل تنفيذ
+  // عملية، زي "المتاح" في شاشة التحويل بين المخازن.
+  itemBalance: (warehouseId: string, productId: string, variantId: string | null) =>
+    invoke<{ qtyMilli: number }>("item_balance", { warehouseId, productId, variantId }),
   priceCart: (cart: CartInput) => invoke<CartQuote>("price_cart", { cart }),
   checkout: (cart: CartInput, approval?: OverrideInput | null) => invoke<CheckoutResult>("checkout", { cart, approval: approval ?? null }),
   listSales: (filter: { query?: string; dateFrom?: string; dateTo?: string; limit?: number }) =>

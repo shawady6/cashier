@@ -150,6 +150,7 @@ pub const COMMAND_POLICY: &[(&str, Rule)] = &[
     ("stock_balances", Rule::Perm("inventory")),
     ("stock_movements", Rule::Perm("inventory")),
     ("low_stock_report", Rule::Perm("inventory")),
+    ("item_balance", Rule::Perm("inventory")),
     ("create_transfer", Rule::Perm("inventory")),
     ("list_transfers", Rule::Perm("inventory")),
     ("create_count", Rule::Perm("inventory")),

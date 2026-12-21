@@ -5,7 +5,7 @@ use tauri::State;
 use crate::app_core::error::AppError;
 use crate::app_core::state::AppState;
 use crate::modules::inventory::counts::{self, CountDetail, CountInput, CountLineInput, CountRow};
-use crate::modules::inventory::reports::{self, BalanceFilter, BalancesReport, LowStockRow, MovementFilter, MovementRow};
+use crate::modules::inventory::reports::{self, BalanceFilter, BalancesReport, ItemBalance, LowStockRow, MovementFilter, MovementRow};
 use crate::modules::inventory::transfers::{self, TransferInput, TransferRow};
 use crate::modules::inventory::warehouses::{self, Warehouse, WarehouseInput};
 use crate::modules::products::{self, Sellable};
@@ -46,6 +46,17 @@ pub async fn stock_movements(state: State<'_, AppState>, filter: MovementFilter)
 pub async fn low_stock_report(state: State<'_, AppState>) -> Result<Vec<LowStockRow>, AppError> {
     crate::commands::guard(&state, "low_stock_report").await?;
     reports::low_stock(&state.db).await
+}
+/// رصيد صنف واحد في مخزن واحد (للعرض قبل تنفيذ عملية، مثلاً "المتاح" عند التحويل).
+#[tauri::command]
+pub async fn item_balance(
+    state: State<'_, AppState>,
+    warehouse_id: String,
+    product_id: String,
+    variant_id: Option<String>,
+) -> Result<ItemBalance, AppError> {
+    crate::commands::guard(&state, "item_balance").await?;
+    reports::item_balance(&state.db, &warehouse_id, &product_id, variant_id.as_deref()).await
 }
 #[tauri::command]
 pub async fn create_transfer(state: State<'_, AppState>, input: TransferInput) -> Result<String, AppError> {

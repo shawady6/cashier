@@ -149,6 +149,7 @@ pub fn run() {
             commands::stock_balances,
             commands::stock_movements,
             commands::low_stock_report,
+            commands::item_balance,
             commands::create_transfer,
             commands::list_transfers,
             commands::create_count,

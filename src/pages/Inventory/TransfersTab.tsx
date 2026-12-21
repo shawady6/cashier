@@ -1,20 +1,24 @@
 import { ArrowRightLeft, Plus, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Alert from "../../components/Alert";
 import EmptyRow from "../../components/EmptyRow";
 import ItemPicker from "../../components/ItemPicker";
 import Modal from "../../components/Modal";
 import { btnGhost, btnPrimary, cardClass, inputClass, selectOnFocus } from "../../components/ui";
-import { formatDateTime, formatMoney } from "../../lib/format";
+import { formatDateTime, formatMoney, formatQty } from "../../lib/format";
 import { api, type SellUnit, type TransferRow, type Warehouse } from "../../services/api";
 
 interface Line {
+  id: number;
   productId: string;
   variantId: string | null;
   name: string;
   units: SellUnit[];
   unitId: string;
   qty: string;
+  baseUnitName: string;
+  /** الرصيد المتاح بالوحدة الأساسية في مخزن "من" الحالي. null = جاري التحميل/غير معروف بعد. */
+  fromQtyMilli: number | null;
 }
 
 export default function TransfersTab() {
@@ -27,12 +31,38 @@ export default function TransfersTab() {
   const [lines, setLines] = useState<Line[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const nextLineId = useRef(1);
 
   const load = useCallback(() => {
     api.listTransfers().then(setRows).catch((e) => setError(String(e)));
     api.listWarehouses().then((w) => setWh(w.filter((x) => x.isActive))).catch(() => undefined);
   }, []);
   useEffect(load, [load]);
+
+  // لما تتغيّر "من مخزن" (أو تتفتح النافذة ببنود موجودة)، نحدّث رصيد كل بند
+  // في المخزن الجديد بدل ما يفضل معلّق على رصيد المخزن القديم.
+  useEffect(() => {
+    if (!open || !from || lines.length === 0) return;
+    let alive = true;
+    Promise.all(
+      lines.map((l) =>
+        api
+          .itemBalance(from, l.productId, l.variantId)
+          .then((b) => ({ id: l.id, qtyMilli: b.qtyMilli as number | null }))
+          .catch(() => ({ id: l.id, qtyMilli: null as number | null })),
+      ),
+    ).then((results) => {
+      if (!alive) return;
+      setLines((ls) => ls.map((x) => {
+        const r = results.find((rr) => rr.id === x.id);
+        return r ? { ...x, fromQtyMilli: r.qtyMilli } : x;
+      }));
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [from, open]);
 
   async function submit() {
     setBusy(true);
@@ -99,25 +129,47 @@ export default function TransfersTab() {
             </div>
             <ItemPicker
               search={api.searchStockItems}
-              onPick={(s) =>
+              onPick={(s) => {
+                const id = nextLineId.current++;
                 setLines((ls) => [
                   ...ls,
                   {
+                    id,
                     productId: s.productId,
                     variantId: s.variantId,
                     name: s.nameAr + (s.variantName ? ` — ${s.variantName}` : ""),
                     units: s.units,
                     unitId: s.defaultUnitId,
                     qty: "1",
+                    baseUnitName: s.baseUnitName,
+                    fromQtyMilli: null,
                   },
-                ])
-              }
+                ]);
+                if (from) {
+                  api
+                    .itemBalance(from, s.productId, s.variantId)
+                    .then((b) => setLines((ls) => ls.map((x) => (x.id === id ? { ...x, fromQtyMilli: b.qtyMilli } : x))))
+                    .catch(() => undefined);
+                }
+              }}
             />
             <table className="w-full text-sm">
               <tbody>
-                {lines.map((l, i) => (
-                  <tr key={i} className="border-t border-slate-100 dark:border-slate-700">
-                    <td className="p-2">{l.name}</td>
+                {lines.map((l, i) => {
+                  const unit = l.units.find((u) => u.unitId === l.unitId);
+                  const enteredQty = Number(l.qty.replace(",", "."));
+                  const enteredBaseMilli = unit && Number.isFinite(enteredQty) ? (enteredQty * unit.factorMicro) / 1000 : NaN;
+                  const overLimit = l.fromQtyMilli !== null && Number.isFinite(enteredBaseMilli) && enteredBaseMilli > l.fromQtyMilli;
+                  return (
+                  <tr key={l.id} className="border-t border-slate-100 dark:border-slate-700">
+                    <td className="p-2">
+                      {l.name}
+                      <div className={`text-xs ${overLimit ? "font-semibold text-rose-600 dark:text-rose-400" : "text-slate-400"}`}>
+                        {l.fromQtyMilli === null
+                          ? "جارِ تحميل الرصيد…"
+                          : `المتاح بالمخزن: ${formatQty(l.fromQtyMilli)} ${l.baseUnitName}${overLimit ? " — الكمية أكبر من المتاح" : ""}`}
+                      </div>
+                    </td>
                     <td className="p-2 w-32">
                       <input className={inputClass} dir="ltr" inputMode="decimal" value={l.qty} onChange={(e) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, qty: e.target.value } : x)))} onFocus={selectOnFocus} />
                     </td>
@@ -138,7 +190,8 @@ export default function TransfersTab() {
                     </td>
                     <td className="p-2"><button aria-label="حذف" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}><Trash2 size={16} /></button></td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
             <input className={inputClass} placeholder="ملاحظة (اختياري)" value={note} onChange={(e) => setNote(e.target.value)} />
